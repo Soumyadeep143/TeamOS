@@ -23,6 +23,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | Framework | FastAPI 0.162 with Pydantic v2 schemas | PASS |
 | Routes | 17 routes across workspace, member, context, task, progress, notification, timeline, AI, knowledge graph, browser status, health | PASS |
 | Request validation | Pydantic models reject empty titles and bad status enums; verified with real requests | PASS |
+| WebSocket dependency | Was FAIL: `uvicorn` without `[standard]` left no WebSocket library, so `/ws/...` returned 404 on a fresh install. Now `uvicorn[standard]`; verified by connecting and receiving a `PAGE_SHARED` frame | PASS |
 | WebSocket | `manager.broadcast_all` fans events out to connected clients; panel re-fetches on event | PASS |
 | Browser service | `/browser/status` returns the literal string `browser service placeholder` | MISSING |
 | CORS | Methods and headers allowlisted; credentials off because auth is a bearer header, which is what makes the wildcard origin safe for a `chrome-extension://` caller | PASS |

@@ -208,6 +208,19 @@ The production build was served by a local server replaying the exact headers fr
 Before self-hosting the fonts the same build scored 87 with LCP 3.2s, because the font stylesheet was
 a render-blocking third-party request.
 
+## WebSocket: a missing dependency, found and fixed
+
+Capturing the panel screenshots turned this up: the socket route answered 404 and uvicorn logged
+"Unsupported upgrade request. No supported WebSocket library detected". The dependency was
+`uvicorn>=0.23.0`, the bare server, which has no WebSocket implementation; a fresh install therefore
+had no live presence or feed events at all, and nothing in the README said so.
+
+Cause named, then fixed by depending on `uvicorn[standard]>=0.23.0`. Proof after installing the
+library, against a running backend: the client connected to `/ws/<workspace>` (log line "WebSocket
+connected to workspace demo-workspace-123"), a `POST /context/share` over REST produced
+`{"event":"PAGE_SHARED", ...}` on the socket within a second. Before the fix the same client got a
+404 on the upgrade.
+
 ## Sticky header: overlap check
 
 A defect found in review, not by any earlier test: the sticky header was translucent
