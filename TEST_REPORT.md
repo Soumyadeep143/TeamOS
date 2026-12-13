@@ -350,6 +350,27 @@ first: keys published means asymmetric algorithms only; no keys published means 
 legacy HS256 secret, and a JWKS fetch failure fails closed rather than falling through.
 The empty-keys answer is cached, so a legacy project does not refetch on every request.
 
+## Live Supabase project: what the client key proves
+
+Against `https://dpgwfhhkflbayhjrqwjx.supabase.co` with the project's publishable key
+(`sb_publishable_...`, not a JWT). Nothing here writes a row and no user was created.
+
+| Check | Result |
+| --- | --- |
+| `GET /auth/v1/settings` with the key | 200; email provider enabled, `disable_signup: false`, `mailer_autoconfirm: false` |
+| `POST /auth/v1/token?grant_type=password` for an address that does not exist | 400 `invalid_credentials`, "Invalid login credentials" |
+| The same request with a deliberately wrong key | 401 "Invalid API key", which is how we know the first answer means the key was accepted |
+| `GET /rest/v1/tasks` with the key | 401 `42501` "permission denied for table tasks", so the anon revoke holds at the REST layer with the real key |
+| Our own client, `apps/extension/tests/supabase-live.test.ts` | 3 tests pass against the project: the key is accepted and a missing account is reported as invalid credentials, a rejected key surfaces as a key error rather than a wrong password, and the REST read is refused |
+
+**A build-time defect came out of this.** Plasmo inlines only `PLASMO_PUBLIC_`
+variables, so the config's bare `process.env.SUPABASE_URL` compiled to `undefined`: a
+built extension could never carry a Supabase project, and sign-in would always report
+"not configured" whatever the build environment held. The config now reads the
+`PLASMO_PUBLIC_` names first. Verified by building with them set: the bundle contains
+the project URL and the key, and before the change it contained neither.
+`apps/extension/tests/config.test.ts` pins the names and the precedence.
+
 ### Still unproven
 
 No test here proves that Supabase issues a token our verifier accepts, because that

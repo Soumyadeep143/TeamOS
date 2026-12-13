@@ -4,9 +4,10 @@ import { SUPABASE_ANON_KEY, SUPABASE_CONFIGURED, SUPABASE_URL } from "@teamos/co
  * Sign-in against Supabase Auth.
  *
  * Uses the GoTrue REST endpoints directly rather than bundling supabase-js: the
- * panel needs two calls (password grant, refresh) and nothing else. The anon key
- * is a public client key. Passwords are posted straight to Supabase and never
- * stored; only the returned tokens are kept.
+ * panel needs two calls (password grant, refresh) and nothing else. The client key
+ * (publishable key, or a legacy anon key) is a public key and is sent as the
+ * `apikey` header exactly as Supabase expects it. Passwords are posted straight to
+ * Supabase and never stored; only the returned tokens are kept.
  *
  * The password grant is the simplest flow that works inside a side panel. For a
  * public release, prefer an OAuth provider or a magic link: it removes password
@@ -28,12 +29,16 @@ interface TokenResponse {
   user?: { id: string; email?: string };
 }
 
-export class SupabaseAuthError extends Error {}
+export class SupabaseAuthError extends Error {
+  // Without this the class reports name "Error", which makes a sign-in failure
+  // indistinguishable from a programming error in logs.
+  override name = "SupabaseAuthError";
+}
 
 function requireConfig(): void {
   if (!SUPABASE_CONFIGURED) {
     throw new SupabaseAuthError(
-      "Supabase is not configured in this build. Set SUPABASE_URL and SUPABASE_ANON_KEY."
+      "Supabase is not configured in this build. Set SUPABASE_URL and the publishable key (SUPABASE_PUBLISHABLE_KEY, or SUPABASE_ANON_KEY on older projects)."
     );
   }
 }

@@ -139,7 +139,7 @@ export async function ensureSession(): Promise<SessionState> {
     return {
       ready: false,
       error:
-        "This backend uses Supabase accounts, but this build has no Supabase URL or anon key, so sign-in cannot start.",
+        "This backend uses Supabase accounts, but this build has no Supabase URL or client key, so sign-in cannot start.",
     };
   }
   return { ready: false, needsSignIn: true };
