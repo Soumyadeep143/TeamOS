@@ -34,7 +34,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | --- | --- | --- |
 | Data store | `app/core/store.py` is an in-process `MemoryStore`. Restarting the service erases the workspace | FAIL |
 | Postgres / Redis | Defined in `infra/docker/docker-compose.yml` and in the architecture notes, not used by the running service | MISSING |
-| Migrations | None. No schema, no migration tooling | MISSING |
+| Migrations | Alembic configured, models in `app/db/models.py`, initial migration applied and verified against a temporary database by 5 tests. Not applied to a real Postgres yet | IMPLEMENTING |
 | Seeding | `_init_demo_data()` seeds one workspace, two members, one task and one context on import | PASS |
 | Attachments | Screenshots stored on disk (0600) with a seven day retention sweep and delete-on-delete; no object store yet | PASS with caveat |
 
@@ -58,7 +58,8 @@ Updated 13 December 2026: authentication and workspace isolation were implemente
 | Cross-workspace reads | Refused on feed, tasks, members, search and workspace read, with a test for each | PASS |
 | Role checks | Own presence only for members, admin/owner for others, author or admin to delete a share | PASS |
 | Supabase accounts | Verifier implemented against the project JWKS; no project configured, so no real account has signed in | BLOCKED |
-| Panel sign-in via Supabase | Not built; the panel runs on a local development token | MISSING |
+| Offline share queue | Shares made during an outage are queued in `chrome.storage.local`, replayed oldest first, and a 4xx is never queued. Proven in a browser | PASS |
+| Panel sign-in via Supabase | Sign-in form, password grant and refresh path are written and build clean; untested until a project exists | BLOCKED |
 
 ## 6. Configuration
 

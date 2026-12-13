@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ensureSession } from "./session";
+import { ensureSession, signIn } from "./session";
 import { Team } from "./sidepanel/Team";
 import { Feed } from "./sidepanel/Feed";
 import { Tasks } from "./sidepanel/Tasks";
@@ -24,7 +24,14 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 
 function Sidepanel() {
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
-  const [sessionState, setSessionState] = useState<{ ready: boolean; error?: string } | null>(null);
+  const [sessionState, setSessionState] = useState<{
+    ready: boolean;
+    needsSignIn?: boolean;
+    error?: string;
+  } | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +69,100 @@ function Sidepanel() {
   if (sessionState === null) {
     return (
       <div style={{ padding: "24px", color: "#94a3b8", fontFamily: "inherit" }}>Starting session…</div>
+    );
+  }
+
+  if (sessionState.needsSignIn) {
+    return (
+      <div
+        style={{
+          padding: "24px",
+          fontFamily: "inherit",
+          color: "#f8fafc",
+          backgroundColor: "#0f172a",
+          height: "100vh",
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px"
+        }}>
+        <h3 style={{ color: "#38bdf8", margin: 0 }}>Sign in to TeamOS</h3>
+        <p style={{ fontSize: "13px", color: "#94a3b8", lineHeight: 1.5, margin: 0 }}>
+          This backend uses Supabase accounts. Sign in with the account that belongs to your workspace.
+        </p>
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setSigningIn(true);
+            const next = await signIn(email.trim(), password);
+            setPassword("");
+            setSessionState(next);
+            setSigningIn(false);
+          }}
+          style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <label style={{ fontSize: "12px", color: "#94a3b8" }} htmlFor="teamos-email">
+            Email
+          </label>
+          <input
+            id="teamos-email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            style={{
+              backgroundColor: "#1e293b",
+              border: "1px solid #334155",
+              borderRadius: "6px",
+              color: "#f8fafc",
+              padding: "8px",
+              fontSize: "13px"
+            }}
+          />
+          <label style={{ fontSize: "12px", color: "#94a3b8" }} htmlFor="teamos-password">
+            Password
+          </label>
+          <input
+            id="teamos-password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            style={{
+              backgroundColor: "#1e293b",
+              border: "1px solid #334155",
+              borderRadius: "6px",
+              color: "#f8fafc",
+              padding: "8px",
+              fontSize: "13px"
+            }}
+          />
+          {sessionState.error && (
+            <p role="alert" style={{ fontSize: "12px", color: "#fca5a5", margin: 0 }}>
+              {sessionState.error}
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={signingIn}
+            style={{
+              backgroundColor: signingIn ? "#475569" : "#0284c7",
+              color: "white",
+              border: "none",
+              padding: "9px 12px",
+              borderRadius: "6px",
+              fontWeight: 600,
+              cursor: signingIn ? "default" : "pointer"
+            }}>
+            {signingIn ? "Signing in..." : "Sign in"}
+          </button>
+        </form>
+        <p style={{ fontSize: "11px", color: "#64748b", margin: 0, lineHeight: 1.5 }}>
+          Your password goes straight to Supabase Auth and is not stored by the extension. Only the
+          returned tokens are kept, in this browser profile.
+        </p>
+      </div>
     );
   }
 

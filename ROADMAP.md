@@ -10,17 +10,17 @@ the backend is not deployed, so nothing here is VERIFIED.
 
 | # | Item | Status | Evidence or blocker |
 | --- | --- | --- | --- |
-| 1 | Real authentication with workspace isolation and member permissions | IMPLEMENTING | Verifier, membership checks and 20 authorisation tests are in. Supabase token verification is written but no Supabase project exists, so only the local mode has been exercised end to end. **Blocked on: a Supabase project URL (and JWT secret if the project uses HS256).** |
+| 1 | Real authentication with workspace isolation and member permissions | IMPLEMENTING | Verifier, membership checks and 20 authorisation tests are in. Supabase token verification is written but no Supabase project exists, so only the local mode has been exercised end to end. **Blocked on: a Supabase project URL (and JWT secret if the project uses HS256).** The panel sign-in form and the refresh path are written and build clean; they cannot be exercised until the project exists. |
 | 2 | Secure extension-to-backend communication and session management | TESTING | Bearer token from `chrome.storage.local`, no bundled credential, `X-Workspace-Id` header, token-verified socket, CORS allowlist, security headers. Proven in a browser: 11 of 11 checks. Remaining: Supabase sign-in in the panel, and a token refresh path for long sessions. |
 | 3 | Backend authorisation on every workspace operation, with a cross-workspace test | VERIFIED for the local auth mode | `tests/test_auth.py`: feed, tasks, members, search, workspace read all 403 for a non-member; two members of the same workspace can read it; broadcasts do not cross rooms. |
 | 4 | Secure storage for documents and screenshots, with deletion and retention | TESTING | Disk storage at 0600, MIME allowlist, 2 MB cap, signed workspace-bound URLs, seven day sweep, delete-on-delete, 13 tests. Remaining: object storage instead of the host filesystem, and encryption at rest. |
-| 5 | Synchronisation across browser sessions, graceful offline and reconnection | IMPLEMENTING | Socket reconnects with backoff and fires `onResync`; every tab refetches on reconnect. Remaining: an offline queue for shares submitted while the backend is down. |
+| 5 | Synchronisation across browser sessions, graceful offline and reconnection | VERIFIED | Socket reconnects with backoff and fires `onResync`. Shares made during an outage are queued in `chrome.storage.local` and replayed oldest first, with a 4xx treated as a refusal rather than a retry. Proven in a browser: backend killed, share queued, backend restarted, queue drained, item present in the feed, queue empty (6 of 6 checks). |
 
 ## P1: make it durable and signable
 
 | # | Item | Target |
 | --- | --- | --- |
-| 6 | Postgres persistence with Alembic migrations, workspace_id and RLS on every table | 15 December 2026 |
+| 6 | Postgres persistence with Alembic migrations, workspace_id and RLS on every table | 15 December 2026. Schema, models and the initial migration are written and verified by applying them to a temporary database (5 tests); it needs a Postgres URL to run for real. RLS policies are the remaining piece. |
 | 7 | Supabase sign-in in the side panel (supabase-js, refresh, sign-out) | 15 December 2026, once the project credentials exist |
 | 8 | Offline share queue with replay on reconnect | 16 December 2026 |
 | 9 | Fail-closed auth default, rate limiting, audit log for membership and deletion | 17 December 2026 |

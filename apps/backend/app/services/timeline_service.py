@@ -5,7 +5,6 @@ from app.core.store import db
 class TimelineService:
     def get_timeline(self, workspace_id: str, filter_user: Optional[str] = None) -> List[Dict[str, Any]]:
         """Chronological event timeline from shared context and tasks inside one workspace."""
-        workspace = db.workspaces.get(workspace_id, {})
         events: List[Dict[str, Any]] = []
 
         for ctx_id, ctx in db.contexts.items():
@@ -32,7 +31,7 @@ class TimelineService:
             events.append(
                 {
                     "event_id": f"event-task-{task_id}",
-                    "timestamp": workspace.get("created_at"),
+                    "timestamp": task.get("created_at"),
                     "user": "System",
                     "user_id": "system",
                     "type": "task_create",

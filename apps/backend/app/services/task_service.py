@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Dict, Any, List, Optional
 from app.core.store import db
 from app.schemas.task import TaskCreate, TaskUpdate
@@ -21,6 +22,7 @@ class TaskService:
         new_task = {
             "task_id": task_id,
             "workspace_id": workspace_id,
+            "created_at": datetime.now(),
             "title": task_in.title,
             "assignee": task_in.assignee,
             "status": status,

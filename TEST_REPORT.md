@@ -6,7 +6,7 @@ Run on 13 December 2026. Commands, output and the exact environment are recorded
 
 ```
 $ cd apps/backend && python3 -m pytest -q
-58 passed, 10 warnings in 0.59s
+63 passed, 14 warnings in 0.89s
 ```
 
 The original 12 behaviour tests are preserved; each now authenticates with a real signed token
@@ -19,6 +19,12 @@ instead of hitting an open route. Added in the authentication pass:
   cannot delete another author's share while the author can; websocket without a token, as a
   non-member, and with a valid member token; broadcasts do not cross workspace rooms; dev tokens are
   refused to non-loopback clients and absent in supabase mode.
+- `tests/test_migrations.py` (5): the real Alembic migration is applied to a temporary database and
+  every table is checked; each workspace-scoped table has a `workspace_id` index; the membership
+  unique constraint rejects a duplicate row; a full record round-trips through the ORM; and the schema
+  is compared against the in-memory store so the two cannot drift. That comparison caught a real
+  omission (`tasks.created_at`), which was added to the store and now also drives the timeline
+  timestamp instead of the workspace creation date.
 - `tests/test_storage.py` (13): upload writes a 0600 file and returns only an id; signed URL serves
   the bytes; tampered signature 403; signature bound to its workspace; expired signature 403;
   unsupported MIME 415; oversized 413; deleting the share removes the file from disk; retention sweep
@@ -29,6 +35,19 @@ Coverage of the suite in `apps/backend/tests/test_main.py`: health, workspace cr
 read, workspace not found, join, member list, member update, context share, context feed, context
 search, duplicate detection, tasks, progress, timeline and notifications. The fixture resets the
 in-memory store between tests, so the order of the suite does not matter.
+
+## Extension: vitest
+
+```
+$ cd apps/extension && pnpm exec vitest run
+Test Files  1 passed (1)
+     Tests  8 passed (8)
+```
+
+`tests/offline-queue.test.ts`: enqueue persists with attempts at zero; flush sends in order and
+clears; a failure keeps the item, records the error and stops the run so a dead backend is not
+hammered; a partial success keeps the tail; an empty queue is a no-op; a later flush drains; and
+`classifySendError` separates a 4xx refusal from a retryable network or 5xx failure.
 
 ## Landing page: vitest
 
@@ -89,6 +108,20 @@ SUMMARY 11/11 checks passed
 The share check is the important one: it types a URL into the panel's composer, clicks Share to
 Feed, and then confirms by calling `GET /context/feed` that the item count went from 1 to 2. The UI
 is not faking a success state.
+
+## Offline queue: browser proof
+
+Playwright, extension loaded unpacked, backend killed and restarted mid-run (`/tmp/shots/queue-test.js`):
+
+```
+PASS | panel is authenticated and rendering before the outage | feed=1
+PASS | panel reports the share was saved locally | Saved locally. It will send when the backend is reachable again.
+PASS | the share is in the offline queue, not lost | [{"title":"example.com","attempts":0}]
+PASS | the queued share reached the backend after reconnect | 1 -> 2
+PASS | the replayed share carries its original payload | "example.com"
+PASS | the queue is empty after the replay | queued=0
+SUMMARY 6/6 checks passed
+```
 
 ## Landing page: interaction checks
 

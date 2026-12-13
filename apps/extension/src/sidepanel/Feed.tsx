@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getContextFeed, shareContext } from "@teamos/sdk";
+import { getContextFeed } from "@teamos/sdk";
+import { flushShareQueue, shareOrQueue, shareQueue } from "../queue";
 import type { SharedContext } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
@@ -10,6 +11,8 @@ export function Feed() {
   const [loading, setLoading] = useState(true);
   const [shareText, setShareText] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [queuedCount, setQueuedCount] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const fetchFeed = useCallback(async () => {
     try {
@@ -22,6 +25,19 @@ export function Feed() {
     }
   }, []);
 
+  const flush = useCallback(async () => {
+    const remaining = await flushShareQueue();
+    setQueuedCount(remaining);
+    if (remaining === 0) fetchFeed();
+  }, [fetchFeed]);
+
+  useEffect(() => {
+    flush();
+    const onOnline = () => flush();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [flush]);
+
   useEffect(() => {
     fetchFeed();
     // Safety-net poll in case the WebSocket drops (FR-67 auto-reconnect).
@@ -29,11 +45,17 @@ export function Feed() {
     return () => clearInterval(interval);
   }, [fetchFeed]);
 
-  useWorkspaceSocket((message) => {
-    if (FEED_EVENTS.has(message.event)) {
-      fetchFeed();
+  useWorkspaceSocket(
+    (message) => {
+      if (FEED_EVENTS.has(message.event)) {
+        fetchFeed();
+      }
+    },
+    // After a reconnect, replay anything queued while the backend was unreachable.
+    () => {
+      flush();
     }
-  });
+  );
 
   const handleShare = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,16 +78,26 @@ export function Feed() {
     }
 
     try {
-      await shareContext({
+      const outcome = await shareOrQueue({
         type,
         title,
         url: url || undefined,
         text_content: shareText
       });
-      setShareText("");
-      fetchFeed();
+      if (outcome.delivered) {
+        setNotice(null);
+        setShareText("");
+        fetchFeed();
+      } else if (outcome.queued) {
+        setNotice("Saved locally. It will send when the backend is reachable again.");
+        setShareText("");
+        setQueuedCount(await shareQueue.size());
+      } else {
+        setNotice(outcome.error ?? "The backend refused this share.");
+      }
     } catch (error) {
       console.error("Error sharing to feed:", error);
+      setNotice("Could not share this item.");
     } finally {
       setSubmitting(false);
     }
@@ -134,6 +166,35 @@ export function Feed() {
           {submitting ? "Sharing..." : "Share to Feed"}
         </button>
       </form>
+
+      {notice && (
+        <div
+          role="status"
+          style={{
+            fontSize: "12px",
+            color: "#fde68a",
+            backgroundColor: "rgba(251, 191, 36, 0.12)",
+            border: "1px solid rgba(251, 191, 36, 0.35)",
+            borderRadius: "6px",
+            padding: "6px 8px"
+          }}>
+          {notice}
+        </div>
+      )}
+
+      {queuedCount > 0 && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", color: "#94a3b8" }}>
+          <span>
+            {queuedCount} share{queuedCount === 1 ? "" : "s"} waiting to send
+          </span>
+          <button
+            type="button"
+            onClick={() => flush()}
+            style={{ background: "none", border: "none", color: "#38bdf8", cursor: "pointer", fontSize: "12px" }}>
+            Retry now
+          </button>
+        </div>
+      )}
 
       {/* Feed list */}
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>

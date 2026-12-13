@@ -23,6 +23,9 @@ automated scanner was run against a deployed instance, and no claim of one is ma
 | Attachment access | Signed URL bound to id, workspace and expiry; constant-time comparison | 4 tests: valid, tampered, wrong workspace, expired |
 | Attachment retention | Seven day TTL, sweep at start-up and on demand, delete on share delete | 3 tests incl. file gone from disk |
 | Dev token exposure | Local mode only, loopback clients only, 404 in Supabase mode | 2 tests |
+| Offline share queue | A share that cannot reach the backend is queued in `chrome.storage.local` with an attempt count and replayed oldest first; a 4xx is treated as a refusal and is never queued | 8 tests in `apps/extension/tests/offline-queue.test.ts` |
+| Panel sign-in | Supabase password grant straight to Supabase Auth; the extension stores only the returned tokens, never the password | Code path complete; no Supabase project exists to exercise it |
+| Session refresh | A stored refresh token is exchanged before the access token expires; failure falls back to a fresh sign-in | Code path complete, same blocker |
 
 ## Findings that remain open
 
@@ -37,6 +40,14 @@ automated scanner was run against a deployed instance, and no claim of one is ma
 | Low | `TEAMOS_JWT_SECRET` falls back to a development default if unset | Logged at start-up; the fallback keeps a clone runnable |
 | Low | Supabase sign-in from the panel is not built, so no real account flow has been exercised | Blocked on a Supabase project |
 | Informational | Presence sends the active tab's title and URL to the backend | Documented in the extension README; the user is the one sharing |
+
+The eight findings above are the open list from the authentication pass. Two more were added by the
+offline-queue and sign-in work, for ten open findings in total:
+
+| Severity | Finding | Why it is still open |
+| --- | --- | --- |
+| Medium | The panel uses the Supabase password grant, so a password is typed into an extension panel | Works, but an OAuth provider or a magic link removes password handling from the extension entirely; recorded in ROADMAP.md as the preferred path |
+| Low | The offline queue holds share payloads (title, URL, selected text) in `chrome.storage.local` until they are delivered | Local plaintext storage in a per-profile store. Bounded by the queue draining on the next successful send, and visible to anything with access to the browser profile |
 
 ## Threats considered and dismissed
 

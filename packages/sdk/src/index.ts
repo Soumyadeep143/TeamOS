@@ -173,3 +173,6 @@ export function connectWorkspaceSocket(
 
 export { authHeaders, getSession, isExpired, setSession, socketUrl } from "./session";
 export type { Session } from "./session";
+
+export { ShareQueue, chromeQueueStorage, classifySendError, memoryQueueStorage } from "./offline";
+export type { FlushResult, QueueStorage, QueuedShare, ShareSender } from "./offline";

@@ -1,24 +1,30 @@
 import { API_BASE_URL } from "@teamos/config";
 import { setSession, type Session } from "@teamos/sdk";
+import { isSupabaseConfigured, refreshSupabaseSession, signInWithPassword } from "./supabase-auth";
 
 /**
  * Session bootstrap for the side panel.
  *
  * The extension never ships a credential. On start-up it reuses a session from
- * chrome.storage.local, and when that is missing or expired it asks the backend
- * what auth mode it runs:
+ * chrome.storage.local and refreshes it when it has expired. With nothing stored
+ * it asks the backend which auth mode it runs:
  *
- * - local mode: the backend mints a development token, which is how a clone of
- *   this repo works against `uvicorn app.main:app` with no extra setup.
- * - supabase mode: the extension needs a Supabase access token. The panel
- *   reports that it needs sign-in rather than pretending to be authenticated;
- *   wiring supabase-js into the panel is the remaining step recorded in
- *   ROADMAP.md.
+ * - local mode: the backend mints a development token for loopback clients, which
+ *   is how a clone works against `uvicorn app.main:app` with no extra setup.
+ * - supabase mode: the panel shows a sign-in form and posts to Supabase Auth,
+ *   then resolves the user's workspace from `/auth/me`.
  */
 const STORAGE_KEY = "teamos.session";
 
 interface StoredSession extends Session {
   expiresAt: number;
+  refreshToken?: string;
+}
+
+export interface SessionState {
+  ready: boolean;
+  needsSignIn?: boolean;
+  error?: string;
 }
 
 async function readStored(): Promise<StoredSession | null> {
@@ -47,6 +53,15 @@ export async function clearSession(): Promise<void> {
   }
 }
 
+async function resolveWorkspace(accessToken: string): Promise<{ workspaceId: string; userId: string } | null> {
+  const response = await fetch(`${API_BASE_URL}/auth/me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) return null;
+  const me = await response.json();
+  return { workspaceId: me.workspace_id, userId: me.user_id };
+}
+
 async function mintLocalToken(): Promise<StoredSession | null> {
   const response = await fetch(`${API_BASE_URL}/auth/dev-token`, {
     method: "POST",
@@ -55,39 +70,58 @@ async function mintLocalToken(): Promise<StoredSession | null> {
   });
   if (!response.ok) return null;
   const body = await response.json();
-  const identity = await fetch(`${API_BASE_URL}/auth/me`, {
-    headers: { Authorization: `Bearer ${body.access_token}` },
-  });
-  if (!identity.ok) return null;
-  const me = await identity.json();
+  const identity = await resolveWorkspace(body.access_token);
+  if (!identity) return null;
   return {
     accessToken: body.access_token,
-    workspaceId: me.workspace_id,
-    userId: me.user_id,
+    workspaceId: identity.workspaceId,
+    userId: identity.userId,
     expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000,
   };
 }
 
-export interface SessionState {
-  ready: boolean;
-  error?: string;
+async function backendMode(): Promise<string | null> {
+  try {
+    const health = await fetch(`${API_BASE_URL}/`);
+    if (!health.ok) return null;
+    const body = await health.json();
+    return body.auth_mode ?? "local";
+  } catch {
+    return null;
+  }
 }
 
 export async function ensureSession(): Promise<SessionState> {
   const stored = await readStored();
+
   if (stored && stored.expiresAt > Date.now() + 30_000) {
     setSession(stored);
     return { ready: true };
   }
 
-  let mode = "local";
-  try {
-    const health = await fetch(`${API_BASE_URL}/`);
-    if (health.ok) {
-      const body = await health.json();
-      mode = body.auth_mode ?? "local";
+  if (stored?.refreshToken) {
+    try {
+      const refreshed = await refreshSupabaseSession(stored.refreshToken);
+      const identity = await resolveWorkspace(refreshed.accessToken);
+      if (identity) {
+        const session: StoredSession = {
+          accessToken: refreshed.accessToken,
+          refreshToken: refreshed.refreshToken,
+          workspaceId: identity.workspaceId,
+          userId: identity.userId,
+          expiresAt: refreshed.expiresAt,
+        };
+        await writeStored(session);
+        setSession(session);
+        return { ready: true };
+      }
+    } catch {
+      // Fall through to a fresh sign-in below.
     }
-  } catch {
+  }
+
+  const mode = await backendMode();
+  if (mode === null) {
     return { ready: false, error: "The TeamOS backend is not reachable. Start it and reopen the panel." };
   }
 
@@ -101,8 +135,43 @@ export async function ensureSession(): Promise<SessionState> {
     return { ready: true };
   }
 
-  return {
-    ready: false,
-    error: "This backend uses Supabase accounts. Sign-in from the panel is not built yet.",
-  };
+  if (!isSupabaseConfigured()) {
+    return {
+      ready: false,
+      error:
+        "This backend uses Supabase accounts, but this build has no Supabase URL or anon key, so sign-in cannot start.",
+    };
+  }
+  return { ready: false, needsSignIn: true };
+}
+
+/** Signs in against Supabase Auth and loads the workspace the account belongs to. */
+export async function signIn(email: string, password: string): Promise<SessionState> {
+  try {
+    const supabaseSession = await signInWithPassword(email, password);
+    const identity = await resolveWorkspace(supabaseSession.accessToken);
+    if (!identity) {
+      return {
+        ready: false,
+        needsSignIn: true,
+        error: "Signed in, but this account is not a member of any workspace.",
+      };
+    }
+    const session: StoredSession = {
+      accessToken: supabaseSession.accessToken,
+      refreshToken: supabaseSession.refreshToken,
+      workspaceId: identity.workspaceId,
+      userId: identity.userId,
+      expiresAt: supabaseSession.expiresAt,
+    };
+    await writeStored(session);
+    setSession(session);
+    return { ready: true };
+  } catch (error) {
+    return {
+      ready: false,
+      needsSignIn: true,
+      error: error instanceof Error ? error.message : "Sign-in failed.",
+    };
+  }
 }

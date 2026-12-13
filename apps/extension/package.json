@@ -5,17 +5,33 @@
     "version": "0.1.0",
     "type": "module",
     "manifest": {
-        "permissions": ["storage", "tabs", "scripting", "contextMenus", "notifications", "sidePanel"],
-        "host_permissions": ["<all_urls>"],
-        "web_accessible_resources": [{
-            "resources": ["sidepanel.html"],
-            "matches": ["<all_urls>"]
-        }]
+        "permissions": [
+            "storage",
+            "tabs",
+            "scripting",
+            "contextMenus",
+            "notifications",
+            "sidePanel"
+        ],
+        "host_permissions": [
+            "<all_urls>"
+        ],
+        "web_accessible_resources": [
+            {
+                "resources": [
+                    "sidepanel.html"
+                ],
+                "matches": [
+                    "<all_urls>"
+                ]
+            }
+        ]
     },
     "scripts": {
         "dev": "plasmo dev",
         "build": "plasmo build",
-        "lint": "eslint . --ext .ts,.tsx"
+        "lint": "eslint . --ext .ts,.tsx",
+        "test": "vitest run"
     },
     "dependencies": {
         "react": "^19.0.0",
@@ -34,6 +50,7 @@
         "@types/react-dom": "^19.0.0",
         "@types/chrome": "^0.0.268",
         "eslint": "^8.0.0",
-        "eslint-plugin-react": "^7.0.0"
+        "eslint-plugin-react": "^7.0.0",
+        "vitest": "^2.1.4"
     }
 }

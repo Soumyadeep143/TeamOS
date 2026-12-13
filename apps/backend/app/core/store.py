@@ -97,6 +97,7 @@ class MemoryStore:
         self.tasks[task1_id] = {
             "task_id": task1_id,
             "workspace_id": ws_id,
+            "created_at": datetime.now(),
             "title": "Build FastAPI backend endpoints",
             "assignee": "user-1",
             "status": "in-progress",
