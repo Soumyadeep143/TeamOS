@@ -149,3 +149,31 @@ four tests). Per process, not per cluster, and stated as such.
 (medium, tracked as P1 item 9); reads come from the in-memory copy loaded at start-up, so the API
 assumes one instance (medium, P1 item 6); the rate limiter does not survive multiple workers (low,
 documented above).
+
+## The committed signing secret, 14 December 2026
+
+The default local signing secret is in this repository, so it is in the git history and will stay
+there. The question is whether that still needs a rotation and a history rewrite. It does not, and
+the reasoning is:
+
+- **It is dev-only by construction.** The secret exists so a clone can run with no configuration. It
+  is the same secret for every clone, which is what makes it a development convenience rather than a
+  credential.
+- **Production refuses to run with it.** `TEAMOS_ENV=production` will not start in local auth mode at
+  all, and will not start with this secret even if someone sets local mode deliberately
+  (`app/core/config_guard.py`, tested).
+- **It cannot authenticate anything that matters even when the deployment forgot to declare itself.**
+  This is the part that was missing until today. A deployment that never set `TEAMOS_ENV` looks
+  exactly like a clone, so it would have run in local mode and accepted tokens signed with the public
+  secret from any client. Now, whenever the built-in secret is in use, only a loopback client is
+  believed (`app/core/auth.py`, three tests, including a remote client refused and the same token
+  accepted from this machine).
+
+So no rotation is required: the secret cannot authenticate a request that crossed a network. The
+residual is that a local clone trusts itself, which is the intended behaviour.
+
+**Added: an audit log for membership changes and deletions.** `membership.created` on first sign-in
+and `context.deleted` with actor, role, kind and attachments removed, readable at `GET /audit/` by
+owner or admin only and scoped to the caller's workspace (six tests, including a plain member
+refused and a second workspace's records invisible). The log is a bounded in-memory ring per
+process, so it survives the request and not a restart; persistence belongs with the Postgres work.

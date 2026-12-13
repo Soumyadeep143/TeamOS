@@ -25,6 +25,14 @@ DEFAULT_LOCAL_SECRET = "teamos-local-development-secret-change-me"
 
 PRODUCTION_VALUES = {"production", "prod"}
 
+# Hosts that can only be the machine the service runs on. "testclient" is what
+# Starlette's TestClient reports, and is loopback by construction.
+LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient", "::ffff:127.0.0.1"}
+
+
+def is_loopback_host(host: str | None) -> bool:
+    return bool(host) and host.strip().lower() in LOOPBACK_HOSTS
+
 
 def environment() -> str:
     return os.getenv("TEAMOS_ENV", "development").strip().lower()

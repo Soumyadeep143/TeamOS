@@ -46,3 +46,14 @@ by the UI is marked as such, and a UI control with no route behind it is marked 
 | Timeouts | `fetch` has no timeout or abort. A hung backend leaves the panel waiting |
 | Authentication | Every route above requires a bearer token; the SDK attaches it and the workspace header automatically |
 | Retries | None. The socket reconnects, REST calls do not |
+
+## Audit log, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| GET | `/audit/` | owner or admin in the workspace | Newest first, `limit` up to 500, optional `action` filter. Records are scoped to the caller's workspace |
+
+That makes 23 REST routes. The log records `membership.created` when a first sign-in provisions a
+workspace, and `context.deleted` with the actor, role, item kind and number of attachments removed.
+Records live in a bounded in-memory ring per process; persistence belongs with the Postgres work and
+is not claimed here.

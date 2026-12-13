@@ -79,7 +79,10 @@ an identity from whatever user id the caller names, so an unbounded rate there i
 a workspace that will accept you. The limiter is per process, which is its honest scope: behind
 several workers each counts separately, and it is not a defence against a distributed flood.
 
-Not done yet, and not claimed: the audit log for membership changes and deletions.
+One more line, because the guard alone was not enough: a deployment that never set `TEAMOS_ENV` is
+indistinguishable from a clone, so with the built-in secret only a loopback client is believed. Without
+that rule the reasoning "the committed secret is harmless in production" would have been false for
+exactly the deployment that forgot to declare itself.
 
 ## How the dates were set
 

@@ -97,10 +97,21 @@ async def delete_context(context_id: str, context: WorkspaceContext = Depends(ge
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the author or a workspace admin can delete this item",
         )
-    storage.delete_for_context(context_id, context.workspace_id)
+    attachments_removed = storage.delete_for_context(context_id, context.workspace_id)
     del db.contexts[context_id]
     from app.db import persistence
 
     persistence.delete_context(context_id)
+    from app.core.audit import audit_log
+
+    audit_log.record(
+        "context.deleted",
+        workspace_id=context.workspace_id,
+        actor=context.user_id,
+        target=context_id,
+        role=context.role,
+        kind=item.get("type"),
+        attachments_removed=attachments_removed,
+    )
     await manager.broadcast_all(context.workspace_id, "CONTEXT_DELETED", {"context_id": context_id})
     return None

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.ai import router as ai_router
+from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
 from app.api.context import router as context_router
 from app.api.members import router as members_router
@@ -61,6 +62,7 @@ async def security_headers(request, call_next):
 
 
 for router in (
+    audit_router,
     auth_router,
     workspace_router,
     members_router,

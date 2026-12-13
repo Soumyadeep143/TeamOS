@@ -56,6 +56,11 @@ def auth_mode() -> str:
     return effective_auth_mode()
 
 
+def local_secret() -> str:
+    """The secret local mode signs with, including the built-in development default."""
+    return _local_secret()
+
+
 def _local_secret() -> str:
     secret = os.getenv("TEAMOS_JWT_SECRET", "").strip()
     if not secret:
