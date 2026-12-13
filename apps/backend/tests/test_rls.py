@@ -1,13 +1,16 @@
-"""Row level security.
+"""Row level security: the shape of the migration.
 
-The policies are written but cannot be exercised without Postgres, so these tests
-prove what can be proven here: the migration exists, it covers every table, it
-fails closed on a missing identity, and the chain still applies on SQLite. A
-Postgres test is included and skips unless TEAMOS_TEST_POSTGRES_URL is set, so the
-moment a database exists the policies are exercised for real rather than assumed.
+These tests read the migration and run the chain on SQLite, so they hold without a
+database: the revision graph, table coverage, the fail-closed identity helper, and
+the policy set. They cannot prove a policy filters anything, because SQLite has no
+row level security.
+
+The behaviour is proven separately, against a real Postgres, in
+`tests/test_rls_postgres.py`: the migration is applied there and then attacked as a
+non-owner role. That module does not skip; it starts a bundled Postgres when no
+database is configured.
 """
 import importlib.util
-import os
 from pathlib import Path
 
 import pytest
@@ -62,14 +65,26 @@ def test_the_identity_helper_fails_closed():
 def test_member_tables_use_a_membership_check():
     source = MIGRATION.read_text()
     assert "public.teamos_is_member(workspace_id)" in source
-    # The policy name is built in a loop, so assert the loop and the naming pattern.
+    # The policy name and table are built in a loop, so assert the loop, the naming
+    # pattern and the statement the helper emits.
     assert "for table in SIMPLE_TABLES:" in source
-    assert "create policy {table}_member_access on public.{table} for all" in source
+    assert 'f"{table}_member_access"' in source
+    assert "create policy {name} on public.{table} for {command}" in source
+
+
+def test_insert_policies_never_emit_a_using_clause():
+    """Postgres allows only WITH CHECK on an INSERT policy; USING is a syntax error."""
+    module = load_migration()
+    for table, policies in module.POLICIES.items():
+        for name, command, using, check in policies:
+            if command == "insert":
+                assert using is None, f"{table}.{name} is an INSERT policy with a USING expression"
+                assert check, f"{table}.{name} is an INSERT policy without a WITH CHECK"
 
 
 def test_admin_only_policies_exist_for_membership_and_workspace_writes():
     module = load_migration()
-    names = {name for policies in module.POLICIES.values() for name, _c, _e in policies}
+    names = {name for policies in module.POLICIES.values() for name, _c, _u, _w in policies}
     assert "memberships_insert_admin" in names
     assert "memberships_delete_admin" in names
     assert "workspaces_delete_owner" in names
@@ -88,42 +103,4 @@ def test_the_chain_applies_on_a_temporary_database(monkeypatch, tmp_path):
         version = connection.execute(text("select version_num from alembic_version")).scalar_one()
     assert version == "0002_row_level_security"
     assert "attachments" in inspect(engine).get_table_names()
-    engine.dispose()
-
-
-@pytest.mark.skipif(
-    not os.getenv("TEAMOS_TEST_POSTGRES_URL"),
-    reason="set TEAMOS_TEST_POSTGRES_URL to exercise the policies against Postgres",
-)
-def test_policies_isolate_workspaces_on_postgres(monkeypatch):
-    """Runs only when a real Postgres is available."""
-    url = os.environ["TEAMOS_TEST_POSTGRES_URL"]
-    monkeypatch.setenv("TEAMOS_DATABASE_URL", url)
-    config = Config(str(BACKEND_DIR / "alembic.ini"))
-    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
-    command.upgrade(config, "head")
-
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        connection.execute(text("delete from attachments"))
-        connection.execute(text("delete from contexts"))
-        connection.execute(text("delete from memberships"))
-        connection.execute(text("delete from workspaces"))
-        connection.execute(text("insert into workspaces (workspace_id, name, created_at, projects) values ('ws-a','A',now(),'[]'), ('ws-b','B',now(),'[]')"))
-        connection.execute(text("insert into memberships (workspace_id, user_id, role, created_at) values ('ws-a','user-a','owner',now())"))
-        connection.execute(text("insert into contexts (context_id, workspace_id, type, title, created_by, created_at, metadata) values ('c-a','ws-a','page','In A','user-a',now(),'{}'), ('c-b','ws-b','page','In B','user-b',now(),'{}')"))
-
-    # As a member of workspace A, only A's rows are visible.
-    with engine.connect() as connection:
-        connection.execute(text("set local role authenticated"))
-        connection.execute(text("select set_config('teamos.user_id', 'user-a', true)"))
-        visible = connection.execute(text("select context_id from contexts order by context_id")).scalars().all()
-    assert visible == ["c-a"]
-
-    # With no identity at all, nothing is visible.
-    with engine.connect() as connection:
-        connection.execute(text("set local role authenticated"))
-        connection.execute(text("select set_config('teamos.user_id', '', true)"))
-        empty = connection.execute(text("select context_id from contexts")).scalars().all()
-    assert empty == []
     engine.dispose()
