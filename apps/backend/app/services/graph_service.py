@@ -35,13 +35,15 @@ class GraphService:
             found.add(phrase)
         return list(found)
 
-    def build_graph(self) -> Dict[str, Any]:
+    def build_graph(self, workspace_id: str) -> Dict[str, Any]:
         for ctx_id, ctx in db.contexts.items():
+            if ctx["workspace_id"] != workspace_id:
+                continue
             context_node_id = f"context:{ctx_id}"
             hydra_service.upsert_node(context_node_id, "Context", ctx["title"])
 
             creator_id = ctx.get("created_by")
-            member = db.members.get(creator_id)
+            member = db.member(workspace_id, creator_id)
             if member:
                 person_node_id = f"person:{creator_id}"
                 hydra_service.upsert_node(person_node_id, "Person", member["display_name"])

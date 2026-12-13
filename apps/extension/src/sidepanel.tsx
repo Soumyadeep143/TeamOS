@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { ensureSession } from "./session";
 import { Team } from "./sidepanel/Team";
 import { Feed } from "./sidepanel/Feed";
 import { Tasks } from "./sidepanel/Tasks";
@@ -23,6 +24,17 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
 
 function Sidepanel() {
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
+  const [sessionState, setSessionState] = useState<{ ready: boolean; error?: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    ensureSession().then((state) => {
+      if (!cancelled) setSessionState(state);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -46,6 +58,21 @@ function Sidepanel() {
         return <Dashboard />;
     }
   };
+
+  if (sessionState === null) {
+    return (
+      <div style={{ padding: "24px", color: "#94a3b8", fontFamily: "inherit" }}>Starting session…</div>
+    );
+  }
+
+  if (!sessionState.ready) {
+    return (
+      <div style={{ padding: "24px", fontFamily: "inherit", color: "#f8fafc", backgroundColor: "#0f172a", height: "100vh", boxSizing: "border-box" }}>
+        <h3 style={{ color: "#38bdf8", marginTop: 0 }}>TeamOS needs a session</h3>
+        <p style={{ fontSize: "13px", color: "#94a3b8", lineHeight: 1.5 }}>{sessionState.error}</p>
+      </div>
+    );
+  }
 
   return (
     <div

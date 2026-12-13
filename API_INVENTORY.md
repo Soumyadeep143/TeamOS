@@ -6,7 +6,11 @@ by the UI is marked as such, and a UI control with no route behind it is marked 
 
 | Feature | Endpoint | Backend implementation | Frontend integration | Status |
 | --- | --- | --- | --- | --- |
-| Health | `GET /` | `app/main.py`, returns status and version | none (used by checks) | PASS |
+| Health | `GET /` | `app/main.py`, returns status, version and auth mode | none (used by checks) | PASS |
+| Identity | `GET /auth/me` | `app/api/auth.py`, resolves the token subject and their workspaces | `ensureSession()` in the panel | PASS |
+| Development token | `POST /auth/dev-token` | Local mode only, loopback clients only | `apps/extension/src/session.ts` | PASS |
+| Auth config | `GET /auth/config` | Reports the mode, never a secret | none | PASS |
+| Attachment delivery | `GET /storage/{id}?ws&exp&sig` | Signed URL, HMAC over id, workspace and expiry | `<img src>` in the panel feed | PASS |
 | Create workspace | `POST /workspace/create` | `workspace_service` | `createWorkspace` in SDK, no panel control | PASS, unused by UI |
 | Join workspace | `POST /workspace/join` | `workspace_service` | `joinWorkspace` in SDK, no panel control | PASS, unused by UI |
 | Read workspace | `GET /workspace/{id}` | `workspace_service` | `getWorkspace` in `Dashboard.tsx` | PASS |
@@ -27,7 +31,8 @@ by the UI is marked as such, and a UI control with no route behind it is marked 
 | Knowledge graph | `POST /ai/knowledge-graph` | `graph_service` over `hydra_service` graph | `getKnowledgeGraph` in `Knowledge.tsx` | PASS |
 | AI research run | `POST /ai/run` | `ai_engine_client` to `apps/ai-engine` | `runAI` in `AI.tsx` | BLOCKED without a model key |
 | Browser status | `GET /browser/status` | `browser_service`, returns a placeholder string | not called by the panel | MISSING |
-| Live events | `WS /ws/{client_id}` | `manager.broadcast_all` | `useWorkspaceSocket` hook | PASS |
+| Delete context | `DELETE /context/{id}` | Author or workspace admin; deletes the attachment file too | `deleteContext` in SDK | PASS |
+| Live events | `WS /ws/{workspace_id}?token=` | `manager.broadcast_all(workspace_id, ...)`, token verified, membership required | `useWorkspaceSocket` hook with reconnect and resync | PASS |
 
 ## Per-feature checks
 
@@ -39,4 +44,5 @@ by the UI is marked as such, and a UI control with no route behind it is marked 
 | Empty states | Feed shows "No shared knowledge yet"; the landing demo has its own empty state |
 | Error states | Fetch failures log to the console and leave the previous data on screen. No user-facing error surface | 
 | Timeouts | `fetch` has no timeout or abort. A hung backend leaves the panel waiting |
+| Authentication | Every route above requires a bearer token; the SDK attaches it and the workspace header automatically |
 | Retries | None. The socket reconnects, REST calls do not |

@@ -6,8 +6,24 @@ Run on 13 December 2026. Commands, output and the exact environment are recorded
 
 ```
 $ cd apps/backend && python3 -m pytest -q
-12 passed, 10 warnings in 0.32s
+58 passed, 10 warnings in 0.59s
 ```
+
+The original 12 behaviour tests are preserved; each now authenticates with a real signed token
+instead of hitting an open route. Added in the authentication pass:
+
+- `tests/test_auth.py` (31): missing, malformed, forged, wrong-audience and expired tokens all 401;
+  identity endpoint lists only the caller's workspaces; cross-workspace reads of feed, tasks, members,
+  search and workspace metadata all 403; two members of one workspace can read it; shares land only in
+  the caller's workspace; member cannot edit another member's presence while an owner can; member
+  cannot delete another author's share while the author can; websocket without a token, as a
+  non-member, and with a valid member token; broadcasts do not cross workspace rooms; dev tokens are
+  refused to non-loopback clients and absent in supabase mode.
+- `tests/test_storage.py` (13): upload writes a 0600 file and returns only an id; signed URL serves
+  the bytes; tampered signature 403; signature bound to its workspace; expired signature 403;
+  unsupported MIME 415; oversized 413; deleting the share removes the file from disk; retention sweep
+  removes expired files; expired attachment 410 even with a fresh signature; cross-workspace read by
+  id 404; owner delete allowed; non-owner delete 403.
 
 Coverage of the suite in `apps/backend/tests/test_main.py`: health, workspace create, workspace
 read, workspace not found, join, member list, member update, context share, context feed, context
@@ -31,7 +47,7 @@ Tests       26 passed (26)
 - `tests/assets.test.ts` (2): every screenshot the page references exists and carries real image
   data, so a broken frame fails the build rather than shipping.
 
-## Extension: browser checks
+## Extension: browser checks, authenticated
 
 Playwright drove Chromium 131 with `--load-extension=apps/extension/build/chrome-mv3-prod` and the
 FastAPI service running on `127.0.0.1:8000`. Thirteen checks, all passing:
@@ -51,6 +67,23 @@ PASS | tab renders: Timeline
 PASS | sharing from the panel writes through to the backend | 1 -> 2
 PASS | presence endpoint returns member state | Soumyadeep: online
 SUMMARY 13/13 checks passed
+```
+
+Second run, after authentication was added (`/tmp/shots/ext-auth-test.js`):
+
+```
+PASS | backend rejects an unauthenticated feed read | HTTP 401
+PASS | backend rejects an unauthenticated task read | HTTP 401
+PASS | token identifies the caller and their workspace | user-1 role=owner ws=demo-workspace-123
+PASS | panel bootstraps a session without a bundled credential
+PASS | panel renders workspace data after authentication | TeamOS Demo Workspace
+PASS | session is stored in chrome.storage.local | {"hasToken":true,"workspaceId":"demo-workspace-123","userId":"user-1"}
+PASS | sharing from the panel writes through with the session identity | 1 -> 2
+PASS | the share is attributed to the authenticated user | created_by=user-1
+PASS | tab renders with auth: Tasks
+PASS | tab renders with auth: Team
+PASS | tab renders with auth: Timeline
+SUMMARY 11/11 checks passed
 ```
 
 The share check is the important one: it types a URL into the panel's composer, clicks Share to
@@ -103,3 +136,7 @@ fix, and it has not been done yet.
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
 - The AI research path is untested end to end because no model key is configured.
 - Persistence across a restart is not tested because there is no persistent store to test.
+- Supabase token verification is untested against a real Supabase project; only the local mode has
+  been exercised end to end. The JWKS path is covered by code, not by a live token.
+- Offline share queueing is not implemented, so there is nothing to test.
+- No load, soak or concurrency testing has been done.

@@ -11,9 +11,9 @@ class ConnectionManager:
     """
     Tracks active WebSocket connections grouped by workspace_id room.
 
-    NOTE: MemoryStore entities (members/tasks/contexts) aren't yet tagged with a
-    workspace_id, so broadcast_all() fans events out to every connected room. Once
-    entities carry a workspace_id, callers can switch to the room-scoped broadcast().
+    Every entity now carries a workspace_id, so broadcasts are room scoped: an
+    event never leaves the workspace it was raised in. broadcast_all() is kept as
+    the name callers use and delegates to broadcast().
     """
 
     def __init__(self):
@@ -43,17 +43,9 @@ class ConnectionManager:
         for ws in dead:
             self.disconnect(ws, workspace_id)
 
-    async def broadcast_all(self, event: str, data: Any):
-        payload = {"event": event, "data": jsonable_encoder(data)}
-        for workspace_id, conns in list(self.rooms.items()):
-            dead: List[WebSocket] = []
-            for ws in conns:
-                try:
-                    await ws.send_json(payload)
-                except Exception:
-                    dead.append(ws)
-            for ws in dead:
-                self.disconnect(ws, workspace_id)
+    async def broadcast_all(self, workspace_id: str, event: str, data: Any):
+        """Room-scoped broadcast. Nothing crosses a workspace boundary."""
+        await self.broadcast(workspace_id, event, data)
 
 
 manager = ConnectionManager()

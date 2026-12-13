@@ -1,4 +1,5 @@
 import { API_BASE_URL, WS_BASE_URL } from "@teamos/config";
+import { authHeaders, getSession, socketUrl } from "./session";
 import type {
   AIRunResult,
   ChecklistItem,
@@ -16,8 +17,12 @@ import type {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+      ...(init?.headers as Record<string, string> | undefined),
+    },
   });
   if (!response.ok) {
     let detail = response.statusText;
@@ -99,21 +104,72 @@ export const getKnowledgeGraph = () => request<KnowledgeGraph>("/ai/knowledge-gr
  * Opens the live workspace WebSocket (presence/context/task/notification events).
  * Caller owns the returned socket's lifecycle (close it on unmount).
  */
+export interface SocketOptions {
+  onStatusChange?: (status: "connecting" | "open" | "closed" | "error") => void;
+  /** Called after a dropped socket reconnects, so the caller can refetch state it missed. */
+  onResync?: () => void;
+}
+
+/**
+ * Opens the workspace event stream and keeps it open.
+ *
+ * The token rides as a query parameter because the browser WebSocket API cannot
+ * set headers; the backend verifies it before accepting the connection. On a
+ * drop the socket reconnects with exponential backoff (1s, 2s, 4s, capped at
+ * 30s) and fires onResync so the caller refetches anything missed while offline.
+ */
 export function connectWorkspaceSocket(
   workspaceId: string,
   onEvent: (message: WorkspaceEvent) => void,
-  onStatusChange?: (status: "open" | "closed" | "error") => void
-): WebSocket {
-  const socket = new WebSocket(`${WS_BASE_URL}/ws/${workspaceId}`);
-  socket.onopen = () => onStatusChange?.("open");
-  socket.onclose = () => onStatusChange?.("closed");
-  socket.onerror = () => onStatusChange?.("error");
-  socket.onmessage = (event) => {
-    try {
-      onEvent(JSON.parse(event.data));
-    } catch {
-      // ignore malformed frames
+  options: SocketOptions = {}
+): { close: () => void } {
+  let socket: WebSocket | null = null;
+  let closedByCaller = false;
+  let attempt = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const connect = () => {
+    const session = getSession();
+    if (!session) {
+      options.onStatusChange?.("error");
+      return;
     }
+    options.onStatusChange?.("connecting");
+    socket = new WebSocket(socketUrl(WS_BASE_URL, workspaceId, session.accessToken));
+
+    socket.onopen = () => {
+      const reconnected = attempt > 0;
+      attempt = 0;
+      options.onStatusChange?.("open");
+      if (reconnected) options.onResync?.();
+    };
+    socket.onclose = () => {
+      options.onStatusChange?.("closed");
+      if (closedByCaller) return;
+      const delay = Math.min(30_000, 1000 * 2 ** attempt);
+      attempt += 1;
+      timer = setTimeout(connect, delay);
+    };
+    socket.onerror = () => options.onStatusChange?.("error");
+    socket.onmessage = (event) => {
+      try {
+        onEvent(JSON.parse(event.data));
+      } catch {
+        // ignore malformed frames
+      }
+    };
   };
-  return socket;
+
+  connect();
+
+  return {
+    close: () => {
+      closedByCaller = true;
+      if (timer) clearTimeout(timer);
+      socket?.close();
+    },
+  };
 }
+
+export { authHeaders, getSession, isExpired, setSession, socketUrl } from "./session";
+export type { Session } from "./session";

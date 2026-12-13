@@ -1,0 +1,58 @@
+# Security review
+
+Scope: the TeamOS backend, the extension's session handling and the attachment path. Reviewed on
+13 December 2026 against commit `6357850` plus the authentication work in this pass.
+
+This is a code and test review, not a penetration test. No third party assessed this system, no
+automated scanner was run against a deployed instance, and no claim of one is made.
+
+## What was implemented in this pass
+
+| Control | Implementation | Evidence |
+| --- | --- | --- |
+| Token verification | `app/core/security.py`: signature, audience `authenticated`, expiry. Supabase via JWKS, local via HS256 | 6 tests: missing, garbage, wrong secret, wrong audience, expired, valid |
+| Identity from token | `get_principal` returns the subject; no route accepts a user id from the body | `test_identity_endpoint_lists_only_the_callers_workspaces` |
+| Workspace authorisation | `get_workspace` requires membership on every workspace route | 5 tests: feed, tasks, members, search, workspace read |
+| Role checks | Member may edit own presence; admin/owner required for others; author or admin may delete a share | 4 tests: own presence, other member denied, owner allowed, delete denied/allowed |
+| No id disclosure | Non-membership is 403 whether or not the workspace exists | `test_workspace_ids_are_not_disclosed_to_outsiders` |
+| Socket authorisation | Token in query, verified before accept, membership required | 3 tests: no token, non-member, valid member |
+| Room isolation | `broadcast_all(workspace_id, ...)` sends to one room only | `test_broadcast_does_not_cross_workspaces` |
+| CORS | Explicit method and header allowlist, `allow_credentials=False` because auth is a bearer header, not a cookie | `app/main.py` |
+| Security headers | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Cache-Control: no-store` | middleware in `app/main.py` |
+| Attachment validation | MIME allowlist, 2 MB cap, base64 validation, 0600 on disk | 3 tests: unsupported type 415, oversized 413, mode check |
+| Attachment access | Signed URL bound to id, workspace and expiry; constant-time comparison | 4 tests: valid, tampered, wrong workspace, expired |
+| Attachment retention | Seven day TTL, sweep at start-up and on demand, delete on share delete | 3 tests incl. file gone from disk |
+| Dev token exposure | Local mode only, loopback clients only, 404 in Supabase mode | 2 tests |
+
+## Findings that remain open
+
+| Severity | Finding | Why it is still open |
+| --- | --- | --- |
+| High | No persistent authorisation store. Memberships live in memory, so a restart resets every role to the seeded demo state | Postgres is P1; the schema is designed but not implemented |
+| High | `TEAMOS_AUTH_MODE` defaults to `local`. A deployment that forgets to set `supabase` runs with development tokens for loopback clients | Startup logs a warning; a hard fail-closed default would be better and is listed in ROADMAP P1 |
+| Medium | No rate limiting on any route, including `/auth/dev-token` | Needs a limiter and a decision on the store |
+| Medium | No audit log for membership, deletion or role changes | P1 |
+| Medium | Attachments live on the host filesystem, not an object store; a multi-instance deployment would serve 404s | Needs an object store |
+| Medium | No encryption at rest for attachment bytes beyond the host's disk | Needs a KMS or an encrypted object store |
+| Low | `TEAMOS_JWT_SECRET` falls back to a development default if unset | Logged at start-up; the fallback keeps a clone runnable |
+| Low | Supabase sign-in from the panel is not built, so no real account flow has been exercised | Blocked on a Supabase project |
+| Informational | Presence sends the active tab's title and URL to the backend | Documented in the extension README; the user is the one sharing |
+
+## Threats considered and dismissed
+
+- **CSRF**: authentication is a bearer header with no cookie, so a cross-site form post cannot carry
+  credentials. CORS credentials are off for the same reason.
+- **Token theft from the extension bundle**: no token is bundled. A token lives in memory and
+  `chrome.storage.local`, which is per-profile.
+- **Signed URL sharing**: the URL is bearer-equivalent for five minutes. That is the deliberate
+  trade for `<img>` support; the TTL is configurable and the signature is workspace-bound.
+
+## How to re-run the evidence
+
+```bash
+cd apps/backend
+TEAMOS_AUTH_MODE=local python3 -m pytest -q     # 58 passed
+```
+
+The authorisation tests are in `tests/test_auth.py`, the attachment tests in `tests/test_storage.py`,
+and the pre-existing behaviour tests in `tests/test_main.py` (all preserved, all now authenticated).

@@ -1,44 +1,47 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from app.core.store import db
 
+
 class TimelineService:
-    def get_timeline(self, filter_user: str = None) -> List[Dict[str, Any]]:
-        """
-        Synthesizes a chronological event timeline from shared context feeds and tasks.
-        """
-        events = []
-        
-        # Pull context sharing events
+    def get_timeline(self, workspace_id: str, filter_user: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Chronological event timeline from shared context and tasks inside one workspace."""
+        workspace = db.workspaces.get(workspace_id, {})
+        events: List[Dict[str, Any]] = []
+
         for ctx_id, ctx in db.contexts.items():
-            user_display = db.members.get(ctx["created_by"], {}).get("display_name", ctx["created_by"])
-            events.append({
-                "event_id": f"event-{ctx_id}",
-                "timestamp": ctx["created_at"],
-                "user": user_display,
-                "user_id": ctx["created_by"],
-                "type": "context_share",
-                "message": f"shared a {ctx['type']}: '{ctx['title']}'",
-                "details": {"url": ctx.get("url"), "summary": ctx.get("summary")}
-            })
-            
-        # Pull task updates
+            if ctx["workspace_id"] != workspace_id:
+                continue
+            author = db.member(workspace_id, ctx["created_by"])
+            events.append(
+                {
+                    "event_id": f"event-{ctx_id}",
+                    "timestamp": ctx["created_at"],
+                    "user": author["display_name"] if author else ctx["created_by"],
+                    "user_id": ctx["created_by"],
+                    "type": "context_share",
+                    "message": f"shared a {ctx['type']}: '{ctx['title']}'",
+                    "details": {"url": ctx.get("url"), "summary": ctx.get("summary")},
+                }
+            )
+
         for task_id, task in db.tasks.items():
-            # Mock task creation event (approximate date)
+            if task["workspace_id"] != workspace_id:
+                continue
             assignee_id = task.get("assignee")
-            user_display = db.members.get(assignee_id, {}).get("display_name", "Unassigned") if assignee_id else "Unassigned"
-            events.append({
-                "event_id": f"event-task-{task_id}",
-                "timestamp": db.workspaces.get("demo-workspace-123", {}).get("created_at"),
-                "user": "System",
-                "user_id": "system",
-                "type": "task_create",
-                "message": f"created task: '{task['title']}' (Assigned to: {user_display})",
-                "details": {"status": task["status"], "progress": task["progress"]}
-            })
-            
-        # Filter if requested
+            assignee = db.member(workspace_id, assignee_id) if assignee_id else None
+            events.append(
+                {
+                    "event_id": f"event-task-{task_id}",
+                    "timestamp": workspace.get("created_at"),
+                    "user": "System",
+                    "user_id": "system",
+                    "type": "task_create",
+                    "message": f"created task: '{task['title']}' (Assigned to: {assignee['display_name'] if assignee else 'Unassigned'})",
+                    "details": {"status": task["status"], "progress": task["progress"]},
+                }
+            )
+
         if filter_user:
             events = [e for e in events if e["user_id"] == filter_user]
-            
-        # Sort newest first
+
         return sorted(events, key=lambda x: x["timestamp"], reverse=True)

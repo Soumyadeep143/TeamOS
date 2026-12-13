@@ -5,13 +5,17 @@ from app.core.store import db
 
 
 class NotificationService:
-    def list_notifications(self) -> List[Dict[str, Any]]:
-        return sorted(db.notifications.values(), key=lambda n: n["created_at"], reverse=True)
+    def list_notifications(self, workspace_id: str) -> List[Dict[str, Any]]:
+        items = [n for n in db.notifications.values() if n["workspace_id"] == workspace_id]
+        return sorted(items, key=lambda n: n["created_at"], reverse=True)
 
-    def create_notification(self, type_: str, message: str, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def create_notification(
+        self, workspace_id: str, type_: str, message: str, data: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
         notification_id = f"notif-{uuid.uuid4().hex[:8]}"
         notification = {
             "notification_id": notification_id,
+            "workspace_id": workspace_id,
             "type": type_,
             "message": message,
             "data": data or {},
@@ -21,9 +25,9 @@ class NotificationService:
         db.notifications[notification_id] = notification
         return notification
 
-    def mark_read(self, notification_id: str) -> Optional[Dict[str, Any]]:
+    def mark_read(self, notification_id: str, workspace_id: str) -> Optional[Dict[str, Any]]:
         notification = db.notifications.get(notification_id)
-        if not notification:
+        if not notification or notification["workspace_id"] != workspace_id:
             return None
         notification["read"] = True
         return notification

@@ -25,7 +25,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | Request validation | Pydantic models reject empty titles and bad status enums; verified with real requests | PASS |
 | WebSocket | `manager.broadcast_all` fans events out to connected clients; panel re-fetches on event | PASS |
 | Browser service | `/browser/status` returns the literal string `browser service placeholder` | MISSING |
-| CORS | `allow_origins=["*"]` with credentials enabled, no origin allowlist | FAIL |
+| CORS | Methods and headers allowlisted; credentials off because auth is a bearer header, which is what makes the wildcard origin safe for a `chrome-extension://` caller | PASS |
 | Error handling | Services raise `HTTPException` with status codes; AI run failures broadcast `AI_FAILED` | PASS |
 
 ## 3. Database and persistence
@@ -36,6 +36,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | Postgres / Redis | Defined in `infra/docker/docker-compose.yml` and in the architecture notes, not used by the running service | MISSING |
 | Migrations | None. No schema, no migration tooling | MISSING |
 | Seeding | `_init_demo_data()` seeds one workspace, two members, one task and one context on import | PASS |
+| Attachments | Screenshots stored on disk (0600) with a seven day retention sweep and delete-on-delete; no object store yet | PASS with caveat |
 
 ## 4. External integrations
 
@@ -47,11 +48,17 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 
 ## 5. Auth and authorisation
 
+Updated 13 December 2026: authentication and workspace isolation were implemented in this pass.
+
 | Item | Finding | Tag |
 | --- | --- | --- |
-| User identity | Hardcoded `user-1` on every write path (`share_context`, `updateMemberPresence`) | MISSING |
-| Session / token | No auth on REST or WebSocket routes | MISSING |
-| Workspace membership | `members` is a list of strings, never checked before a write | MISSING |
+| User identity | Taken from the verified token subject (`get_principal`); no route accepts a user id from the body | PASS |
+| Session / token | Bearer token on every workspace route, verified for signature, audience and expiry; WebSocket token verified before accept | PASS |
+| Workspace membership | `db.memberships[workspace_id][user_id]` with roles owner/admin/member; non-membership is 403 | PASS |
+| Cross-workspace reads | Refused on feed, tasks, members, search and workspace read, with a test for each | PASS |
+| Role checks | Own presence only for members, admin/owner for others, author or admin to delete a share | PASS |
+| Supabase accounts | Verifier implemented against the project JWKS; no project configured, so no real account has signed in | BLOCKED |
+| Panel sign-in via Supabase | Not built; the panel runs on a local development token | MISSING |
 
 ## 6. Configuration
 

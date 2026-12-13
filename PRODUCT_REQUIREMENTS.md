@@ -1,0 +1,102 @@
+# TeamOS product requirements
+
+Status of this document: written from the running code on 13 December 2026, not from the
+original PRD. Where the product does less than the PRD claims, the table says so.
+
+## Target users
+
+Small engineering teams of two to eight who research in the browser. The person who benefits is the
+one who keeps losing context when a tab closes, a teammate's research never reaches them, or the
+sprint checklist lives somewhere other than the work.
+
+## Problems, in the order they hurt
+
+1. Research dies with the tab. A page someone found at 11am is gone by the afternoon.
+2. Nobody can see what a teammate is actually reading, so duplicate work is invisible.
+3. Highlights and documents arrive in chat and are never findable again.
+4. The sprint checklist and the work live in different places, so progress is a guess.
+
+## Primary workflows
+
+| Workflow | Entry point | What happens | Status |
+| --- | --- | --- | --- |
+| Share the page you are on | Right-click, "Share entire page to Team" | Screenshot captured, summary generated, item appears in the workspace feed, event broadcast | Implemented |
+| Share a highlight | Right-click, "Share selected text to Team" | Selection text stored as a highlight, appears in the feed | Implemented |
+| Share a note or link from the panel | Feed tab composer | Duplicate check runs, item created, feed refetches | Implemented |
+| See who is reading what | Team tab | Presence cards with status and current activity, updated by the background worker | Implemented |
+| Track the sprint | Tasks tab | Checklists roll up to task progress, then to sprint and per-member progress | Implemented |
+| Search what the team saved | Search tab | Substring search across title, summary, url and type in the workspace | Implemented |
+| Ask an agent to research | AI Agent tab | Prompt posted, log lines streamed over the socket | Blocked: needs a model key |
+| Delete something shared | Panel or API | Author or workspace admin deletes it, its screenshot file goes with it | Implemented |
+
+## Existing capabilities
+
+- Chrome side panel, eight tabs, Manifest V3 build through Plasmo.
+- Bearer-token authentication with workspace membership and roles (owner, admin, member).
+- Workspace isolation on every route, proven by test.
+- WebSocket room per workspace, token-verified, reconnecting with backoff.
+- Screenshot storage on disk with signed, workspace-bound delivery and a seven day retention sweep.
+- FastAPI backend with 18 routes, Pydantic v2 validation, security headers.
+- 58 backend tests, 26 landing page tests.
+
+## Missing capabilities
+
+| Gap | Consequence |
+| --- | --- |
+| Persistent database | A restart wipes the workspace. `infra/docker/docker-compose.yml` defines Postgres and Redis but nothing uses them |
+| Supabase sign-in in the panel | The backend can verify Supabase tokens, but the panel cannot obtain one yet, so a real deployment has no way to sign in |
+| Offline share queue | A share attempted while the backend is down is lost |
+| Real vector store | Duplicate detection and the graph use an in-process cosine index over word counts |
+| AI engine key | The research agent cannot run |
+| Chrome Web Store listing | Install is unpacked only |
+| Rate limiting | Nothing stops a token holder from hammering the API |
+
+## Proposed features, ranked
+
+P0 (in this pass): authentication, workspace isolation, secure session handling, attachment storage
+with retention. P1: Postgres persistence, Supabase sign-in in the panel, offline queue, audit log of
+membership and deletion events. P2: real embeddings, notification centre, per-workspace invite
+management UI. See ROADMAP.md for the dated view.
+
+## API requirements
+
+- Every workspace route requires `Authorization: Bearer <token>`; a missing or invalid token is 401.
+- The workspace is selected with `X-Workspace-Id` (or `?ws=`); non-membership is 403 whether or not
+  the workspace exists, so ids cannot be probed.
+- Mutations that touch another member's record require the admin or owner role.
+- The WebSocket takes the token as a query parameter and refuses connections for workspaces the
+  caller is not in.
+- Attachments are served only through signed URLs bound to the owning workspace.
+
+## Database requirements
+
+Current: in-process `MemoryStore` with `workspace_id` on every entity and a `memberships` map.
+Required for production: Postgres tables for workspaces, memberships, members, tasks, contexts,
+notifications, attachments; row level security keyed on the JWT subject; migrations under Alembic
+(already a dependency, no migrations written yet).
+
+## Security and privacy requirements
+
+- Tokens are never bundled in the extension; they are obtained at runtime and held in memory plus
+  `chrome.storage.local`.
+- The browser extension must not collect page content it was not asked to share. Today the
+  background worker sends only the active tab's title and URL for presence, and a share sends only
+  the page the user acted on.
+- Attachments expire after seven days and are deleted when the share is deleted.
+- No secret is returned by any endpoint; `/auth/config` reports the mode only.
+
+## Deployment requirements
+
+- Static landing page on Vercel, root `landing`, push to `main` deploys.
+- Backend needs HTTPS, a Postgres instance and a Supabase project before it can be public.
+- The extension needs a store listing or a signed release before install is one click.
+
+## Product acceptance criteria
+
+1. A user with no token cannot read any workspace data (401).
+2. A member of workspace A cannot read, search or delete anything in workspace B (403), proven by test.
+3. A member cannot change another member's presence (403); an owner can.
+4. A shared screenshot is stored outside the record, served by signed URL, and removed on delete and
+   on retention expiry, proven by test.
+5. The panel cannot load workspace data without a session, and says so when it has none.
+6. Every screenshot on the landing page comes from the built extension.

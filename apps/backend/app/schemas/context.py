@@ -11,6 +11,7 @@ class ContextShare(BaseModel):
 
 class ContextResponse(BaseModel):
     context_id: str
+    workspace_id: Optional[str] = None
     type: str
     title: str
     url: Optional[str] = None

@@ -8,8 +8,8 @@ const STATUS = [
   },
   {
     tone: "ok",
-    title: "Backend runs",
-    body: "FastAPI service with REST routes and a WebSocket broadcast. The screenshots were taken against it."
+    title: "Workspace-scoped auth",
+    body: "Every route requires a bearer token and a workspace the caller belongs to. Reading another workspace's feed, tasks or members answers 403, and a test proves it."
   },
   {
     tone: "warn",
@@ -84,8 +84,12 @@ const LIMITS = [
     body: "hydra_service computes cosine similarity over word counts and flags a match at 0.8. It is a stand-in with the interface a vector store would fill."
   },
   {
-    title: "Presence has no auth layer.",
-    body: "The background worker sends the active tab title and URL to the local backend, and the panel reads it back. Useful for a team that trusts each other, not ready for a shared deployment."
+    title: "Accounts come from Supabase Auth, and no project is configured yet.",
+    body: "The backend verifies Supabase tokens against the project's JWKS, but until a project exists a clone runs in local mode, where the backend mints development tokens for loopback clients only. Panel sign-in through Supabase is the next step."
+  },
+  {
+    title: "Shares made while offline are lost.",
+    body: "The socket reconnects with backoff and refetches on reconnect, so nothing is missed while reading. But a share submitted while the backend is down fails in the panel rather than queueing for later."
   },
   {
     title: "The AI engine needs a key.",
@@ -94,6 +98,10 @@ const LIMITS = [
   {
     title: "The panel is built for a side panel width.",
     body: "At 430px the eight tabs need horizontal scrolling to reach the last one. It was captured at that width, and the overflow is visible in the screenshots rather than hidden."
+  },
+  {
+    title: "Screenshots are stored on disk with a retention window.",
+    body: "A shared screenshot is written to a private directory (0600), served through a five-minute signed URL bound to its workspace, and deleted after seven days or when the share is deleted. There is no object store yet, so the files live on the host running the backend."
   },
   {
     title: "Screenshots come from a local run.",
