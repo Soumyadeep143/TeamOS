@@ -2,9 +2,18 @@
 
 ## Live, current build
 
-The production alias serves the build of the latest commit on `main`. As of 13 December 2026 that is
-`053da5b` (authenticated backend, updated status and limits copy on the page). The site is static, so
-a commit that only touches repo docs rebuilds identical output.
+The production alias serves the build of `053da5b` (authenticated backend, updated status and limits
+copy on the page).
+
+Two commits sit on `main` without a deployment of their own:
+
+| Commit | Content | Why it is not deployed |
+| --- | --- | --- |
+| `5aa027c` | Deployment report only | Outside `landing/`, so Vercel skips the build |
+| `719168a` | `display=optional` on the web font, to remove the mobile font-swap shift | The Vercel account hit its daily deployment cap: `api-deployments-free-per-day`, 100 of 100 used. A manual `POST /v13/deployments` was refused with `payment_required`, and no git-triggered build appeared for that commit |
+
+Nothing else differs between `053da5b` and `main`. The font change is committed and goes live on the
+next successful build.
 
 ## Live
 
