@@ -405,7 +405,7 @@ export function Footer() {
             </p>
           </div>
           <div>
-            <h4>Project</h4>
+            <h3>Project</h3>
             <ul>
               <li>
                 <a href={REPO} target="_blank" rel="noreferrer noopener">
@@ -428,7 +428,7 @@ export function Footer() {
             </ul>
           </div>
           <div>
-            <h4>On this page</h4>
+            <h3>On this page</h3>
             <ul>
               <li>
                 <a href="#demo">Workspace demo</a>

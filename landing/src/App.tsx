@@ -61,6 +61,7 @@ export default function App() {
                     alt="The TeamOS side panel open on its Home tab, showing two members online, 50 percent sprint progress and a recent discovery"
                     width={430}
                     height={880}
+                    fetchPriority="high"
                   />
                   <div className="hero__chip">
                     <span className="dot" aria-hidden="true" />
