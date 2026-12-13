@@ -2,18 +2,18 @@
 
 ## Live, current build
 
-The production alias serves the build of `053da5b` (authenticated backend, updated status and limits
-copy on the page).
+The production alias now serves the build of `e5eeae8`, which includes everything through the
+cold-start work and the web font fix. The earlier stall was the account's daily deployment cap
+(`api-deployments-free-per-day`); the git queue picked the build up again at 19:14 IST after an empty
+commit, and the live page now carries `display=optional`.
 
-Two commits sit on `main` without a deployment of their own:
+| Deployment | Commit | State | Notes |
+| --- | --- | --- | --- |
+| `teamos-landing-k3ly6arbg` | `053da5b` | READY | Authenticated backend copy |
+| latest | `e5eeae8` | READY | Font fix live; mobile CLS 0.125 to 0 |
 
-| Commit | Content | Why it is not deployed |
-| --- | --- | --- |
-| `5aa027c` | Deployment report only | Outside `landing/`, so Vercel skips the build |
-| `719168a` | `display=optional` on the web font, to remove the mobile font-swap shift | The Vercel account hit its daily deployment cap: `api-deployments-free-per-day`, 100 of 100 used. A manual `POST /v13/deployments` was refused with `payment_required`, and no git-triggered build appeared for that commit |
-
-Nothing else differs between `053da5b` and `main`. The font change is committed and goes live on the
-next successful build.
+Measured on the live build at 19:14 IST, Lighthouse 12.2.1: mobile 89 / 100 / 100 / 100 (LCP 3.0s,
+CLS 0, TBT 0ms), desktop 99 / 100 / 100 / 100 (LCP 0.8s, CLS 0).
 
 ## Live
 

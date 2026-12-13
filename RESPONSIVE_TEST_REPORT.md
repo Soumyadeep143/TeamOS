@@ -9,7 +9,7 @@ edge passes the viewport edge.
 
 ## Landing page, live at https://teamos-landing.vercel.app
 
-Run at 18:23 IST on 13 December 2026 against deployment `7d74ae7`.
+Run at 19:14 IST on 13 December 2026 against deployment `e5eeae8`, re-run after the font fix. The earlier run at 18:23 IST was against `7d74ae7`.
 
 | Viewport | Horizontal overflow | Offenders | Compact buttons under 40px |
 | --- | --- | --- | --- |
