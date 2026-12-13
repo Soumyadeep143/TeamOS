@@ -1,69 +1,50 @@
 import { describe, expect, it } from "vitest";
+import { isSupportedUrl, presenceActivity } from "../src/presence";
 
-import { presenceActivity, isSupportedUrl, TITLE_PREVIEW_LENGTH } from "../src/presence";
-
-/**
- * Presence is the only browser content that leaves the extension, so what it may say
- * is worth pinning. The product's promise is where you are working, not what you are
- * reading: the domain plus a short title preview, and never the path, the query string
- * or any page content.
- */
-describe("presence", () => {
-  it("sends the domain and a truncated title", () => {
-    const activity = presenceActivity(
-      "https://example.com/pricing/enterprise?plan=gold#faq",
-      "Enterprise pricing and the contract terms you asked about"
-    );
-    expect(activity).not.toBeNull();
-    expect(activity!.domain).toBe("example.com");
-    expect(activity!.currentActivity).toBe(
-      `Active on example.com (Researching: ${"Enterprise pricing and the contr".slice(0, TITLE_PREVIEW_LENGTH)})`
-    );
+describe("presenceActivity", () => {
+  it("sends the domain only", () => {
+    expect(presenceActivity("https://linear.app/acme/issue/ENG-42?token=secret#comment")).toEqual({
+      domain: "linear.app",
+      currentActivity: "Active on linear.app"
+    });
   });
 
-  it("never includes the path, query string or fragment", () => {
-    const activity = presenceActivity("https://example.com/secret/project?token=abc#part", "A page");
-    expect(activity!.currentActivity).not.toContain("/secret");
-    expect(activity!.currentActivity).not.toContain("token=abc");
-    expect(activity!.currentActivity).not.toContain("#part");
+  it("never includes the path, query or fragment", () => {
+    const result = presenceActivity("https://bank.example.com/statement/2026-12?account=998877#top");
+    expect(result?.currentActivity).toBe("Active on bank.example.com");
+    expect(JSON.stringify(result)).not.toContain("998877");
+    expect(JSON.stringify(result)).not.toContain("statement");
   });
 
-  it("truncates a long title to the preview length", () => {
-    const long = "x".repeat(200);
-    const activity = presenceActivity("https://example.com/", long);
-    const preview = activity!.currentActivity.split("Researching: ")[1].replace(")", "");
-    expect(preview).toHaveLength(TITLE_PREVIEW_LENGTH);
+  it("sends nothing that looks like a page title, because it is not given one", () => {
+    const result = presenceActivity("https://mail.example.com/inbox/thread/12345");
+    expect(JSON.stringify(result)).not.toContain("12345");
+    expect(result?.currentActivity).not.toMatch(/Researching/);
   });
 
-  it("says only the domain when there is no title", () => {
-    expect(presenceActivity("https://example.com/a", "")!.currentActivity).toBe("Active on example.com");
-    expect(presenceActivity("https://example.com/a", undefined)!.currentActivity).toBe("Active on example.com");
+  it("sends the host only, without the port", () => {
+    expect(presenceActivity("http://localhost:8000/docs")?.currentActivity).toBe("Active on localhost");
   });
 
-  it("ignores browser and extension pages", () => {
-    for (const url of [
-      "chrome://settings",
-      "chrome-extension://abc/sidepanel.html",
-      "about:blank",
-      "devtools://devtools/bundled/inspector.html",
-      "view-source:https://example.com",
-      "edge://settings"
-    ]) {
-      expect(presenceActivity(url, "Some title")).toBeNull();
-      expect(isSupportedUrl(url)).toBe(false);
-    }
+  it("skips browser and extension pages", () => {
+    expect(presenceActivity("chrome://settings")).toBeNull();
+    expect(presenceActivity("chrome-extension://abcdefghijklmnop/sidepanel.html")).toBeNull();
+    expect(presenceActivity("devtools://devtools/bundled/inspector.html")).toBeNull();
   });
 
-  it("ignores anything that is not http or https", () => {
-    expect(isSupportedUrl("file:///etc/passwd")).toBe(false);
-    expect(isSupportedUrl("data:text/html,<h1>hi</h1>")).toBe(false);
-    expect(isSupportedUrl("javascript:alert(1)")).toBe(false);
-    expect(isSupportedUrl("")).toBe(false);
-    expect(isSupportedUrl(null)).toBe(false);
+  it("skips anything that is not http or https", () => {
+    expect(presenceActivity("file:///home/me/secrets.txt")).toBeNull();
+    expect(presenceActivity("ftp://example.com/x")).toBeNull();
+    expect(presenceActivity("not a url")).toBeNull();
   });
+});
 
-  it("accepts ordinary web pages", () => {
+describe("isSupportedUrl", () => {
+  it("accepts http and https and rejects everything else", () => {
     expect(isSupportedUrl("https://example.com")).toBe(true);
-    expect(isSupportedUrl("http://localhost:5173/app")).toBe(true);
+    expect(isSupportedUrl("http://example.com")).toBe(true);
+    expect(isSupportedUrl("about:blank")).toBe(false);
+    expect(isSupportedUrl(undefined)).toBe(false);
+    expect(isSupportedUrl("")).toBe(false);
   });
 });

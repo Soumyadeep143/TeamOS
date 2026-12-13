@@ -16,53 +16,76 @@ read, then every claim below was checked in the running extension.
 `sidepanel.html` for `<all_urls>`. Background: a service worker. `chrome.permissions.getAll()`
 in the running extension matched the manifest exactly.
 
-### Granted versus needed
+### Granted versus needed, after this pass
 
 | Permission | Needed? | Evidence |
 | --- | --- | --- |
-| `sidePanel` | Yes | The product is a Chrome side panel; `side_panel.default_path` is set |
+| `sidePanel` | Yes | The product is a Chrome side panel; the popup now opens it through `chrome.sidePanel.open`, and a SIDE_PANEL context with `sidepanel.html` appears in `chrome.runtime.getContexts` after a real button click |
 | `storage` | Yes | After a session, `chrome.storage.local` holds exactly one key, `teamos.session`, 361 bytes. Nothing else is stored |
-| `tabs` | Probably not | `chrome.tabs.query` still returns `url` and `title` because `<all_urls>` is granted. Removal candidate, but it cannot be validated until the presence defect below is fixed, since presence is what consumes it |
-| `scripting` | No | No call to `chrome.scripting` or `executeScript` anywhere in `src`. **Removed in this pass**; the granted set shrank and the extension still builds and loads |
+| `tabs` | Probably not | `chrome.tabs.query` still returns `url` because `<all_urls>` is granted. Removal candidate, not yet proven, because presence is what consumes it |
+| `scripting` | No | No call to `chrome.scripting` or `executeScript` anywhere in `src`. **Removed**; the build loads without it |
 | `contextMenus` | Yes | Two menus are created on install and the click handler shares the page or the selection |
 | `notifications` | Yes | The context-menu share posts a notification on success |
-| `<all_urls>` host | Yes, but wide | The content script is declared on `<all_urls>` and presence reads any site. A store reviewer will ask why every site |
-| `web_accessible_resources` for `sidepanel.html` on `<all_urls>` | No | Only the injected fallback iframe needs it. As written, any web page can embed the panel page. Narrowing candidate |
-| Content script on every page | Questionable | It injects a 400px iframe and logs to the console of every page you visit, for a feature used only when the user clicks the popup. An on-demand `executeScript` would need `scripting` back, so the two decisions trade against each other |
+| `<all_urls>` host | Yes, but wide | Presence reads any site and `captureVisibleTab` needs the host grant. A store reviewer will ask why every site |
+| `web_accessible_resources` for `sidepanel.html` | No | **Removed.** It existed only so a content script could inject the panel as an iframe. As written, any web page could embed the panel page |
+| Content script on `<all_urls>` | No | **Removed.** It ran in every tab, logged to every page's console, and injected a 400px iframe, for a button that now calls the side panel API directly |
+
+The shipped manifest is now `sidePanel`, `storage`, `tabs`, `contextMenus`, `notifications`,
+`host_permissions: <all_urls>`, and nothing else. No content script, no web accessible resources.
+
+### The decision not taken, recorded so it is not lost
+
+The content script also had a defensible version: keep it, but inject on demand with
+`chrome.scripting.executeScript` when the user asks, which needs `scripting` back and removes the
+script from every page. That trade (a permission the user can see at install, versus a script that
+runs everywhere) is a product call and was left alone rather than decided at the end of a run.
 
 ### What leaves the browser
 
-Presence sends `Active on <domain> (Researching: <first 30 characters of the page title>)`.
-The path, query string, fragment and page content are not sent, and browser or extension pages
-are skipped. That rule now lives in `apps/extension/src/presence.ts` with seven tests that pin it,
-including that a URL with a path, a token and a fragment produces none of them.
+Presence sends `Active on <domain>`. The path, query string, fragment, port and page title are not
+sent, and browser and extension pages are skipped.
+
+The title was the interesting part. An earlier version appended the first thirty characters of the
+page title, which is the wrong default for a workspace tool: on a bank statement, a medical portal
+or a private message thread the title is the most sensitive string on the page. Domain-only is the
+safer default, so the detail was dropped rather than made opt-in. That rule lives in
+`apps/extension/src/presence.ts` with tests that pin it, including that a URL carrying a path, an
+account number and a fragment produces none of them.
 
 `chrome.storage.local` after a session holds only the session record. No page content, no
 screenshots, no queue once it drains.
 
-### Open defect found by this audit: presence does not reach the backend
+### Presence: an open defect, root-caused and fixed in this pass
 
-Three instrumented runs, each opening the panel, letting it store a session, then activating and
-navigating a tab and waiting up to ten seconds: **zero `PATCH /member/{user_id}` requests** reached
-the backend, and the member record still held the seeded activity.
+Before the fix, three instrumented runs showed **zero** `PATCH /member/{user_id}` requests reaching
+the backend, while the seeded member record still showed activity. The product claim was broken.
 
-What was ruled out, in the running extension:
+The cause was found by recording each step of the worker's presence path into
+`chrome.storage.local` and reading it back, because a worker's console is not reachable from the
+panel. The trail showed:
 
-- The service worker is alive and is the built one: `chrome.runtime.getContexts` reports one
-  BACKGROUND context, and evaluating inside the worker shows it can query the active tab and can
-  reach the backend (a probe PATCH came back 401 without a token, which is the right answer).
-- The presence code is in the built background bundle (`Researching`, `onActivated`, `member/`
-  all present), and the config resolves `API_BASE_URL` to `http://localhost:8000` in the worker.
-- The panel does store `teamos.session` with a `userId`, and the worker can read that key.
+1. The first event is the browser activating its own `about:blank` tab.
+2. That event queued a flush and set a `isDebouncing` guard.
+3. The two real navigations arrived inside the three-second window and were **dropped** by the
+   guard instead of folded into the queued flush.
+4. The queued flush then ran on `about:blank`, which is not an http page, so it sent nothing. No
+   later event arrived, so presence never fired at all.
 
-So the listeners are registered, the worker has everything it needs, and the request never leaves.
-The next step is a log line in the worker's presence path read through the worker console, which is
-a smaller step than guessing at it. Until then this is an open defect against a core product claim:
-active-tab presence is not working, whatever the seeded screenshots suggest.
+The fix replaces the boolean guard with a coalescing scheduler that keeps the newest tab and flushes
+that one (`apps/extension/src/presence-scheduler.ts`, four tests; the first test fails on the old
+guard by asserting the flushed URL is the newest page, not the first one).
 
-One defect found and fixed on the way: the worker posted presence as a hardcoded `"user-1"`. With a
+Proven in the running build, same harness: the trail ends `updatePresence` →
+`loadSession { userId: "user-1" }` → `patchOk { activity: "Active on www.iana.org" }`, and the
+backend logged `PATCH /member/user-1 HTTP/1.1 200 OK`. One request, the right page, the domain only.
+
+A second defect was fixed on the way: the worker posted presence as a hardcoded `"user-1"`. With a
 real account that call would either be refused or attribute one person's activity to another. It now
 loads the stored session and posts as the signed-in user, and skips when there is no session.
+
+Known limits of the fix, stated rather than implied: a browser that kills the worker inside the
+three-second window loses that update, and presence fires on tab activation and completed
+navigation, not on every scroll or SPA route change.
 
 ## Audit refresh, 14 December 2026
 

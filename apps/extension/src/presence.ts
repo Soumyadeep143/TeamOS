@@ -1,13 +1,13 @@
 /**
  * Presence text: exactly what leaves the browser for the team view.
  *
- * The product's promise is that presence says where you are working, not what you
- * are reading. So this returns the domain and at most thirty characters of the page
- * title, never the path, the query string, the fragment or any page content. Keeping
- * it in one place with tests is what stops that promise from drifting.
+ * The product's promise is that presence says where you are working, not what you are
+ * reading. An earlier version appended the first thirty characters of the page title,
+ * which is the wrong default for a workspace tool: on a bank statement, a medical portal
+ * or a private message thread the title is the most sensitive string on the page. So this
+ * sends the domain and nothing else. Keeping it in one place with tests is what stops
+ * that promise from drifting.
  */
-export const TITLE_PREVIEW_LENGTH = 30;
-
 export interface PresenceActivity {
   currentActivity: string;
   domain: string;
@@ -35,13 +35,8 @@ export function isSupportedUrl(url: string | undefined | null): boolean {
   }
 }
 
-export function presenceActivity(url: string, title: string | undefined | null): PresenceActivity | null {
+export function presenceActivity(url: string): PresenceActivity | null {
   if (!isSupportedUrl(url)) return null;
   const domain = new URL(url).hostname;
-  const trimmed = (title ?? "").trim();
-  const preview = trimmed.slice(0, TITLE_PREVIEW_LENGTH);
-  return {
-    domain,
-    currentActivity: preview ? `Active on ${domain} (Researching: ${preview})` : `Active on ${domain}`
-  };
+  return { domain, currentActivity: `Active on ${domain}` };
 }

@@ -1,6 +1,8 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 
 function IndexPopup() {
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     const style = document.createElement("style");
     style.textContent = "html,body{margin:0;padding:0;background:#0b1220;color-scheme:dark}";
@@ -10,25 +12,28 @@ function IndexPopup() {
     };
   }, []);
 
+  /**
+   * Opens the panel through the browser's own side panel API. An earlier build messaged a
+   * content script that injected the panel as an iframe into whatever page you were on.
+   * That needed the panel page listed as web accessible on every site, which let any web
+   * page embed it, and it left a script running in every tab. The side panel API needs
+   * neither.
+   */
   const openSidePanel = () => {
-    console.log("Open Side Panel button clicked!");
-    // Send message to active tab to open side panel
+    setError(null);
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const activeTab = tabs[0];
-      console.log("Active tab queried:", activeTab);
-      if (activeTab?.id) {
-        console.log("Sending TOGGLE_SIDEBAR message to tab ID:", activeTab.id);
-        chrome.tabs.sendMessage(activeTab.id, { type: "TOGGLE_SIDEBAR" }, (response) => {
-          console.log("Message response received:", response);
-          if (chrome.runtime.lastError) {
-            console.warn("Could not send message to tab:", chrome.runtime.lastError.message);
-            // Fallback: alert the user or open dashboard
-            chrome.tabs.create({ url: "http://localhost:5173" });
-          }
-        });
-      } else {
-        console.error("No active tab ID found!");
+      if (!activeTab?.windowId) {
+        setError("No active window to open the panel in.");
+        return;
       }
+      if (!chrome.sidePanel?.open) {
+        setError("This browser does not support the side panel API.");
+        return;
+      }
+      chrome.sidePanel.open({ windowId: activeTab.windowId }).catch((cause: unknown) => {
+        setError(cause instanceof Error ? cause.message : "Could not open the side panel.");
+      });
     });
   };
 
@@ -58,6 +63,11 @@ function IndexPopup() {
         }}>
         Open Side Panel
       </button>
+      {error ? (
+        <p role="alert" style={{ fontSize: "13px", color: "#fca5a5", marginBottom: 0 }}>
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

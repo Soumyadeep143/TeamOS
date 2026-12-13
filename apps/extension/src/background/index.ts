@@ -1,7 +1,9 @@
 import { setSession, shareContext, updateMemberPresence } from "@teamos/sdk";
 import { presenceActivity } from "../presence";
+import { createPresenceScheduler } from "../presence-scheduler";
 
 declare const chrome: any;
+
 
 // Set up Context Menus on install
 chrome.runtime.onInstalled.addListener(() => {
@@ -21,7 +23,6 @@ chrome.runtime.onInstalled.addListener(() => {
 // Broadcast active tab details to backend
 let lastUrl = "";
 let lastTitle = "";
-let isDebouncing = false;
 
 /**
  * The background worker runs in its own context, so the session the panel stored has
@@ -51,7 +52,7 @@ chrome.storage.onChanged.addListener((changes: any, area: string) => {
 });
 
 async function updatePresence(url: string, title: string) {
-  const activity = presenceActivity(url, title);
+  const activity = presenceActivity(url);
   if (!activity) {
     return;
   }
@@ -96,13 +97,12 @@ chrome.tabs.onUpdated.addListener((tabId: number, changeInfo: any, tab: any) => 
   }
 });
 
+const presenceScheduler = createPresenceScheduler((activity) => {
+  updatePresence(activity.url, activity.title);
+}, 3000);
+
 function debounceUpdate(url: string, title: string) {
-  if (isDebouncing) return;
-  isDebouncing = true;
-  setTimeout(() => {
-    updatePresence(url, title);
-    isDebouncing = false;
-  }, 3000); // 3-second debounce
+  presenceScheduler.schedule(url, title);
 }
 
 // Captures a screenshot of the currently visible tab (FR-9, FR-61). Fails
