@@ -99,5 +99,8 @@ async def delete_context(context_id: str, context: WorkspaceContext = Depends(ge
         )
     storage.delete_for_context(context_id, context.workspace_id)
     del db.contexts[context_id]
+    from app.db import persistence
+
+    persistence.delete_context(context_id)
     await manager.broadcast_all(context.workspace_id, "CONTEXT_DELETED", {"context_id": context_id})
     return None

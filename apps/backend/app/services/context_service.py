@@ -32,6 +32,9 @@ class ContextService:
         }
 
         db.contexts[context_id] = new_ctx
+        from app.db import persistence
+
+        persistence.save_context(new_ctx)
         return new_ctx
 
     def _generate_summary(self, context_in: ContextShare) -> Optional[str]:

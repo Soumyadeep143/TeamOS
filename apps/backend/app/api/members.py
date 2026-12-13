@@ -55,6 +55,9 @@ async def update_member_presence(
     if member_in.progress is not None:
         member["progress"] = member_in.progress
 
+    from app.db import persistence
+
+    persistence.save_member(member)
     event = PRESENCE_EVENT_BY_STATUS.get(member["status"], "USER_ACTIVE")
     await manager.broadcast_all(context.workspace_id, event, member)
     return member

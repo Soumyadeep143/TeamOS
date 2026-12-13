@@ -51,6 +51,14 @@ class MemoryStore:
                 "availability": [],
                 "progress": 0,
             }
+        # Write through when a database is configured; a no-op otherwise.
+        from app.db import persistence
+
+        persistence.save_membership(workspace_id, user_id, role)
+        persistence.save_member(self.members[key])
+        workspace = self.workspaces.get(workspace_id)
+        if workspace is not None:
+            persistence.save_workspace(workspace)
 
     def workspaces_for(self, user_id: str) -> List[str]:
         return sorted(ws for ws, roles in self.memberships.items() if user_id in roles)

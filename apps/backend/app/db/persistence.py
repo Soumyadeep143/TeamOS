@@ -1,0 +1,235 @@
+"""Write-through persistence: the in-memory store stays the working set.
+
+The API's reads all go through the in-memory store, which is where the
+workspace-scoped shape lives. When a Postgres URL is configured, every mutation is
+also written here, and the store is filled from the database at startup, so a
+restart keeps the workspace instead of resetting to the demo seed.
+
+What this deliberately is not:
+
+- Reads do not go to the database yet. The store is loaded once at startup. That is
+  fine for a single API instance and is recorded in ROADMAP.md as the next step,
+  together with the multi-instance caveat it implies.
+- It never writes the demo seed into a real database. A database with no workspaces
+  is treated as empty and the seed stays in memory only.
+
+Every function here is a no-op when persistence is disabled, so the SQLite test
+suite and a database-less deployment behave exactly as before.
+"""
+from datetime import datetime
+from typing import Any, Dict, Iterable, Optional
+
+from sqlalchemy import select
+
+from app.core.store import MemoryStore, member_key
+from app.db.models import Context, Member, Membership, Notification, Task, Workspace
+from app.db.session import enabled, session_scope
+
+
+def _as_datetime(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, (int, float)):
+        return datetime.utcfromtimestamp(value)
+    return datetime.utcnow()
+
+
+# ---- writes -----------------------------------------------------------------
+
+
+def save_workspace(workspace: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.get(Workspace, workspace["workspace_id"])
+        if row is None:
+            row = Workspace(workspace_id=workspace["workspace_id"])
+            session.add(row)
+        row.name = workspace.get("name") or workspace["workspace_id"]
+        row.description = workspace.get("description")
+        row.created_at = _as_datetime(workspace.get("created_at"))
+        row.projects = list(workspace.get("projects") or [])
+
+
+def save_membership(workspace_id: str, user_id: str, role: str) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.scalars(
+            select(Membership).where(
+                Membership.workspace_id == workspace_id, Membership.user_id == user_id
+            )
+        ).first()
+        if row is None:
+            row = Membership(workspace_id=workspace_id, user_id=user_id, created_at=datetime.utcnow())
+            session.add(row)
+        row.role = role
+
+
+def save_member(member: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.scalars(
+            select(Member).where(
+                Member.workspace_id == member["workspace_id"], Member.user_id == member["user_id"]
+            )
+        ).first()
+        if row is None:
+            row = Member(workspace_id=member["workspace_id"], user_id=member["user_id"])
+            session.add(row)
+        row.display_name = member.get("display_name") or member["user_id"]
+        row.status = member.get("status") or "offline"
+        row.current_activity = member.get("current_activity")
+        row.availability = list(member.get("availability") or [])
+        row.progress = int(member.get("progress") or 0)
+
+
+def save_task(task: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.get(Task, task["task_id"])
+        if row is None:
+            row = Task(task_id=task["task_id"], workspace_id=task["workspace_id"])
+            session.add(row)
+        row.title = task.get("title") or ""
+        row.assignee = task.get("assignee")
+        row.status = task.get("status") or "todo"
+        row.progress = int(task.get("progress") or 0)
+        row.checklist = list(task.get("checklist") or [])
+        row.created_at = _as_datetime(task.get("created_at"))
+
+
+def save_context(context: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.get(Context, context["context_id"])
+        if row is None:
+            row = Context(context_id=context["context_id"], workspace_id=context["workspace_id"])
+            session.add(row)
+        row.type = context.get("type") or "note"
+        row.title = context.get("title") or ""
+        row.url = context.get("url")
+        row.summary = context.get("summary")
+        row.created_by = context.get("created_by") or ""
+        row.created_at = _as_datetime(context.get("created_at"))
+        row.metadata_json = dict(context.get("metadata") or {})
+
+
+def save_notification(notification: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.get(Notification, notification["notification_id"])
+        if row is None:
+            row = Notification(
+                notification_id=notification["notification_id"],
+                workspace_id=notification["workspace_id"],
+            )
+            session.add(row)
+        row.type = notification.get("type") or "info"
+        row.message = (notification.get("message") or "")[:500]
+        row.data = dict(notification.get("data") or {})
+        row.read = bool(notification.get("read"))
+        row.created_at = _as_datetime(notification.get("created_at"))
+
+
+def delete_context(context_id: str) -> None:
+    if not enabled():
+        return
+    with session_scope() as session:
+        row = session.get(Context, context_id)
+        if row is not None:
+            session.delete(row)
+
+
+# ---- startup load -----------------------------------------------------------
+
+
+def load_into(store: MemoryStore) -> int:
+    """Replace the store's contents with what the database holds.
+
+    Returns the number of workspaces loaded. Zero means the database is empty, in
+    which case the caller keeps the in-memory demo seed and nothing is written.
+    """
+    if not enabled():
+        return 0
+
+    with session_scope() as session:
+        workspaces: Iterable[Workspace] = session.scalars(select(Workspace)).all()
+        if not workspaces:
+            return 0
+
+        store.workspaces.clear()
+        store.members.clear()
+        store.tasks.clear()
+        store.contexts.clear()
+        store.notifications.clear()
+        store.memberships.clear()
+
+        for row in workspaces:
+            store.workspaces[row.workspace_id] = {
+                "workspace_id": row.workspace_id,
+                "name": row.name,
+                "description": row.description,
+                "created_at": row.created_at,
+                "members": [],
+                "projects": list(row.projects or []),
+            }
+
+        for row in session.scalars(select(Membership)).all():
+            store.memberships.setdefault(row.workspace_id, {})[row.user_id] = row.role
+            workspace = store.workspaces.get(row.workspace_id)
+            if workspace is not None and row.user_id not in workspace["members"]:
+                workspace["members"].append(row.user_id)
+
+        for row in session.scalars(select(Member)).all():
+            store.members[member_key(row.workspace_id, row.user_id)] = {
+                "user_id": row.user_id,
+                "workspace_id": row.workspace_id,
+                "display_name": row.display_name,
+                "status": row.status,
+                "current_activity": row.current_activity,
+                "availability": list(row.availability or []),
+                "progress": row.progress,
+            }
+
+        for row in session.scalars(select(Task)).all():
+            store.tasks[row.task_id] = {
+                "task_id": row.task_id,
+                "workspace_id": row.workspace_id,
+                "title": row.title,
+                "assignee": row.assignee,
+                "status": row.status,
+                "progress": row.progress,
+                "checklist": list(row.checklist or []),
+                "created_at": row.created_at,
+            }
+
+        for row in session.scalars(select(Context)).all():
+            store.contexts[row.context_id] = {
+                "context_id": row.context_id,
+                "workspace_id": row.workspace_id,
+                "type": row.type,
+                "title": row.title,
+                "url": row.url,
+                "summary": row.summary,
+                "created_by": row.created_by,
+                "created_at": row.created_at,
+                "metadata": dict(row.metadata_json or {}),
+            }
+
+        for row in session.scalars(select(Notification)).all():
+            store.notifications[row.notification_id] = {
+                "notification_id": row.notification_id,
+                "workspace_id": row.workspace_id,
+                "type": row.type,
+                "message": row.message,
+                "data": dict(row.data or {}),
+                "read": row.read,
+                "created_at": row.created_at,
+            }
+
+        return len(store.workspaces)

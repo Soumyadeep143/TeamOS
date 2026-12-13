@@ -16,6 +16,7 @@ from app.api.timeline import router as timeline_router
 from app.api.websocket import router as websocket_router, ws_router
 from app.api.workspace import router as workspace_router
 from app.core.security import auth_mode
+from app.core.store import db
 from app.services.storage_service import storage
 
 logging.basicConfig(
@@ -74,6 +75,21 @@ for router in (
 
 @app.on_event("startup")
 def on_startup():
+    # Load the workspace from Postgres when one is configured. Without a database
+    # this is a no-op and the in-memory demo seed is what the API serves.
+    from app.db import persistence
+    from app.db.session import enabled as persistence_enabled
+
+    if persistence_enabled():
+        loaded = persistence.load_into(db)
+        if loaded:
+            logger.info("Loaded %d workspace(s) from Postgres", loaded)
+        else:
+            logger.warning(
+                "Postgres is configured but holds no workspaces; serving the in-memory "
+                "demo seed and writing nothing to the database"
+            )
+
     swept = storage.sweep_expired()
     if swept:
         logger.info("Retention sweep removed %d expired attachment(s)", swept)

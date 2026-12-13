@@ -6,6 +6,32 @@ Current project status: **TESTING**. P0 is largely implemented and covered by te
 proof the directive asks for does not exist yet for two items (Supabase sign-in, offline queue), and
 the backend is not deployed, so nothing here is VERIFIED.
 
+## Sequencing change, 14 December 2026
+
+Persistence moves from P1 onto the P0 critical path. With Supabase authentication and an
+in-memory store, a real signed-in user would authenticate and then resolve to no
+workspace, so "reliable authentication" could not be called working. The reasoning is the
+main agent's, recorded here so the order is auditable rather than implied.
+
+What landed: write-through persistence (`app/db/session.py`, `app/db/persistence.py`).
+The in-memory store stays the API's working set and the default when
+`TEAMOS_DATABASE_URL` is unset, so the test suite and a database-less deployment behave
+exactly as before. Every mutation is also written to Postgres, and the store is loaded
+from the database at startup, so a restart keeps the workspace instead of resetting to the
+demo seed. Proven in `tests/test_persistence_postgres.py` against a real Postgres: create a
+workspace, task and share through the API, clear the store, reload, and find all three;
+plus a second interpreter loading the same database, which is what a restart is.
+
+Still to do before P0-1 can be called VERIFIED:
+
+- Reads still come from the in-memory copy loaded at startup, so the API assumes one
+  instance. Multi-instance consistency needs reads to go to the database or a pub/sub
+  layer; that is P1 and is not claimed.
+- A first sign-in with no membership must provision a workspace, or the account resolves
+  to nothing. That is the next change and needs no database to write.
+- Sign-in, token acceptance and workspace resolution need a real account, which the
+  harness in `tests/test_live_auth.py` covers the moment credentials exist.
+
 ## P0: authentication, isolation, session, storage
 
 | # | Item | Status | Evidence or blocker |

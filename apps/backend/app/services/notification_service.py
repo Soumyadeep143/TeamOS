@@ -23,6 +23,9 @@ class NotificationService:
             "created_at": datetime.now(),
         }
         db.notifications[notification_id] = notification
+        from app.db import persistence
+
+        persistence.save_notification(notification)
         return notification
 
     def mark_read(self, notification_id: str, workspace_id: str) -> Optional[Dict[str, Any]]:

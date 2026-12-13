@@ -30,6 +30,9 @@ class TaskService:
             "checklist": [{"title": item.title, "completed": item.completed} for item in task_in.checklist],
         }
         db.tasks[task_id] = new_task
+        from app.db import persistence
+
+        persistence.save_task(new_task)
         return new_task
 
     def get_task(self, task_id: str, workspace_id: str) -> Optional[Dict[str, Any]]:
@@ -70,4 +73,7 @@ class TaskService:
         else:
             task["status"] = "todo"
 
+        from app.db import persistence
+
+        persistence.save_task(task)
         return task

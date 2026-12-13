@@ -17,6 +17,9 @@ class WorkspaceService:
             "projects": [],
         }
         db.workspaces[workspace_id] = new_ws
+        from app.db import persistence
+
+        persistence.save_workspace(new_ws)
         db.add_member(workspace_id, owner_id, role="owner")
         return new_ws
 

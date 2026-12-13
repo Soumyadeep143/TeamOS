@@ -426,6 +426,28 @@ Content-Security-Policy, `X-Frame-Options`, `Referrer-Policy` or `Permissions-Po
 that `landing/vercel.json` now defines. The account is at its daily deployment cap, so
 five landing commits are committed and undeployed.
 
+## Persistence to Postgres
+
+`app/db/session.py` and `app/db/persistence.py` add write-through persistence. The
+in-memory store remains the working set and the default when `TEAMOS_DATABASE_URL` is
+unset; with a database configured, every mutation is also written to Postgres and the
+store is loaded from it at startup.
+
+`tests/test_persistence_postgres.py` (3 tests) runs against a real Postgres, started
+through `pgserver` when no database is configured:
+
+| Check | Result |
+| --- | --- |
+| Create a workspace, a task and a share through the API, then clear the store and reload | all three present, membership role `owner` intact |
+| A second interpreter loading the same database | sees the workspace and the task, which is what a restart is |
+| No `TEAMOS_DATABASE_URL` | every persistence call is a no-op and the store is untouched |
+
+Backend suite: 98 passed, 6 skipped (the live-auth harness). The skipped tests are named
+in the output with the missing variables.
+
+**Not claimed:** reads still come from the in-memory copy, so this is correct for one API
+instance and not for several. That is recorded in ROADMAP.md with the next step.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
