@@ -115,6 +115,6 @@ export const SAMPLES = {
   duplicate:
     "Browser Use competitor analysis. GitHub repository for the Browser Use agent framework, notes on tool coverage and context retention.",
   fresh:
-    "Anthropic context engineering notes: compaction, sub-agent boundaries, just-in-time retrieval, and why teams that externalise context recover faster from handoffs.",
+    "Design review moves to 4pm Thursday. Priya is bringing the density pass on the side panel; add the two tab strip screenshots from the 340px test to the deck before then.",
   link: "https://modelcontextprotocol.io/specification"
 };

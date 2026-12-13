@@ -165,6 +165,18 @@ CONSOLE_ERRORS []
 Duplicate detection fired at 83% word overlap on the sample text, merging incremented the mention
 count to two, and the page logged no console errors.
 
+### The two sample buttons, after a defect found in review
+
+"Try a new note" used to fill the composer with a note that the duplicate check flagged at 86% word
+overlap against the seeded "Anthropic: effective context engineering" item, so a visitor following
+the label got a "similar item found" prompt instead of a fresh share. The sample is now a genuinely
+new note (a design-review note, unrelated to anything in the seed feed).
+
+`landing/tests/samples.test.ts` pins the contract: the duplicate sample must be flagged at or above
+0.8, and the fresh sample must not be flagged at all. It failed on the old text, which is how the
+defect was confirmed, and passes on the new one. In the browser, "Try a new note" then Share now
+adds a fifth feed item with no prompt, and "Try a duplicate" then Share still raises the alert at 83%.
+
 ## Production build
 
 ```
