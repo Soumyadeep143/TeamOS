@@ -54,9 +54,13 @@ side panel. Findings:
 
 - All eight tabs render and switch at 430px. Verified by clicking each one and reading the rendered
   text (`TEST_REPORT.md`).
-- The tab strip is `overflowX: auto` with `minWidth: 56px` per tab, so at 430px the eighth tab sits
-  outside the visible strip until it is scrolled. This is a real layout fault, it is visible in the
-  screenshots on the landing page, and it is listed under known limits rather than hidden.
+- The tab strip overflowed at 430px (`overflowX: auto`, `minWidth: 56px` per tab), so the eighth tab
+  sat outside the visible strip until it was scrolled. That was a real layout fault.
+- **Fixed.** Tabs are now `flex: 1 1 0` with `minWidth: 0`, 14px icons and 9px labels, and the strip
+  no longer scrolls. Measured with a Playwright script at three widths: at 430, 380 and 340px all
+  eight tabs render, `strip.scrollWidth - strip.clientWidth` is 0, and the last tab's right edge
+  (405 / 355 / 315px) sits inside the panel (415 / 365 / 325px). The build used is the local Plasmo
+  build, not a deployment; the extension is not published.
 - The popup was captured at 340x250. Its content is a fixed 300px column, so it does not reflow.
 
 ## Touch targets: correcting an earlier claim

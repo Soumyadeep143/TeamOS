@@ -97,7 +97,7 @@ const LIMITS = [
   },
   {
     title: "The panel is built for a side panel width.",
-    body: "At 430px the eight tabs need horizontal scrolling to reach the last one. It was captured at that width, and the overflow is visible in the screenshots rather than hidden."
+    body: "All eight tabs fit without scrolling down to a 340px panel, but at that width the labels are 9px and the icons carry the navigation. The panel has no phone layout, and below 340px it is untested."
   },
   {
     title: "Screenshots are stored on disk with a retention window.",

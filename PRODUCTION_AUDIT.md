@@ -11,7 +11,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | Extension framework | Plasmo 0.90.5, Manifest V3, React 19, TypeScript. `plasmo build` produces `build/chrome-mv3-prod` | PASS |
 | Panel structure | One shell (`sidepanel.tsx`) with eight tab components under `sidepanel/`. Tab switching verified in a browser | PASS |
 | Styling system | Inline style objects duplicated across components. No tokens, no shared primitives, no dark/light handling | FAIL |
-| Panel navigation at 430px | Eight tabs at `minWidth: 56px` need horizontal scrolling; the Timeline tab is off-screen until the strip is scrolled | FAIL |
+| Panel navigation at 430px | Was FAIL: eight tabs at `minWidth: 56px` needed horizontal scrolling. Fixed: tabs are `flex: 1 1 0` with `minWidth: 0`, 14px icons, 9px labels. Measured `scrollWidth == clientWidth` on the strip at 430, 380 and 340px with all eight tabs rendered | PASS (local build, not yet deployed) |
 | Popup | Renders, and its one action posts `TOGGLE_SIDEBAR` to the active tab, falling back to opening the dashboard URL | PASS |
 | Landing page | Vite + React + TS, eight sections, responsive at twelve viewports, 26 tests | PASS |
 | Landing page framework choice | Separate `landing/` package outside the pnpm workspace, so the extension build is untouched | PASS |
@@ -102,14 +102,14 @@ Updated 13 December 2026: authentication and workspace isolation were implemente
 | --- | --- | --- |
 | Landing page | No horizontal overflow at any of the twelve viewports after the fixes in this pass (320 through 1920) | PASS |
 | Landing page touch targets | Compact buttons were 38px tall; raised to 44px below 700px | FAIL, fixed |
-| Side panel at 430px | Nav strip overflows horizontally by design (`overflowX: auto`), the eighth tab is hidden until scrolled | FAIL, documented |
-| Side panel below 430px | Not a supported width: Chrome side panels are resizable but the layout assumes roughly 400px or more | NOT APPLICABLE |
+| Side panel at 430px | Nav strip no longer overflows: `overflowX: auto` removed, all eight tabs fit at 430, 380 and 340px | PASS (local build) |
+| Side panel below 430px | Eight tabs still fit at 340px with 9px labels; below 340px is untested | NOT APPLICABLE below 340px |
 
 ## What would move this project to VERIFIED
 
 1. Persist to Postgres with migrations, and prove a restart keeps the workspace.
 2. Add authentication and stop hardcoding `user-1`.
 3. Wire a real vector store behind `hydra_service`, or label the feature as lexical matching in the panel.
-4. Fix the side panel navigation so eight tabs fit without scrolling.
+4. ~~Fix the side panel navigation so eight tabs fit without scrolling.~~ Done in the local build; verified at 430/380/340px.
 5. Configure the AI engine key and prove one real research run end to end.
 6. Publish the extension, or publish a release zip with install steps.

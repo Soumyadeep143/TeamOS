@@ -15,6 +15,36 @@ commit, and the live page now carries `display=optional`.
 Measured on the live build at 19:14 IST, Lighthouse 12.2.1: mobile 89 / 100 / 100 / 100 (LCP 3.0s,
 CLS 0, TBT 0ms), desktop 99 / 100 / 100 / 100 (LCP 0.8s, CLS 0).
 
+## Waiting to deploy
+
+The account is at the Vercel Hobby cap of 100 deployments per rolling 24 hours, so pushes since
+`e5eeae8` have produced no deployment record. The next slot frees at 16:08 IST on 14 December 2026.
+Three changes are committed or staged and are **not** live:
+
+| Change | Commit | Verified how |
+| --- | --- | --- |
+| Touch targets raised across all interactive elements | `abd6291` | Local build, twelve viewports, 0 elements under 24px |
+| Side panel: eight tabs fit without scrolling | this commit | Local Plasmo build at 430, 380 and 340px, strip overflow 0 |
+| Security headers and self-hosted fonts | this commit | Production build served through a local replay of the same headers |
+
+The live site keeps serving `e5eeae8` until then. No manual deploy was spent and no code was changed
+to force a build.
+
+## Security headers
+
+`landing/vercel.json` sends a Content-Security-Policy (`default-src 'self'`, `script-src 'self'`,
+`style-src 'self'`, `font-src 'self'`, `img-src 'self' data:`, `connect-src 'self'`,
+`frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`,
+`Strict-Transport-Security`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`X-Content-Type-Options: nosniff`, `Permissions-Policy` denying camera, microphone, geolocation and
+payment, and immutable caching for hashed assets.
+
+Fonts are self-hosted, so the page makes no request to a third-party origin. Measured on the
+production build through a local server that replays these headers, Lighthouse 12.2.1:
+performance 95, accessibility 100, best-practices 100, SEO 100, LCP 2.6s, FCP 2.0s, CLS 0,
+TBT 20ms. Self-hosting replaced a render-blocking Google Fonts request; the same build measured 87
+and LCP 3.2s before the change.
+
 ## Live
 
 | Surface | URL | Host | Status |

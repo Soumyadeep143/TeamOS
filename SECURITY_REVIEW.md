@@ -27,6 +27,29 @@ automated scanner was run against a deployed instance, and no claim of one is ma
 | Panel sign-in | Supabase password grant straight to Supabase Auth; the extension stores only the returned tokens, never the password | Code path complete; no Supabase project exists to exercise it |
 | Session refresh | A stored refresh token is exchanged before the access token expires; failure falls back to a fresh sign-in | Code path complete, same blocker |
 
+## Landing site hardening
+
+The landing page is the only TeamOS surface that is public today, so its headers are in scope for
+this review. `landing/vercel.json` now sends them; the values below were exercised by serving the
+production build through a local server that replays the same headers.
+
+| Control | Implementation | Evidence |
+| --- | --- | --- |
+| Content-Security-Policy | `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `font-src 'self'`, `img-src 'self' data:`, `connect-src 'self'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `object-src 'none'` | Zero `securitypolicyviolation` events and zero console errors at 390x844 and 1366x768, with the demo driven through duplicate detection, share, and a checklist toggle |
+| No third-party origin | Inter and JetBrains Mono are self-hosted woff2 (latin subset, variable weight files) under `landing/public/fonts`; the Google Fonts stylesheet and the inline `onload` handler that used to swap `media` are gone | Built `dist/index.html` and CSS contain no `fonts.googleapis` or `fonts.gstatic` reference |
+| Framing and transport | `X-Frame-Options: DENY` with `frame-ancestors 'none'`, `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff` | Header replay, see `DEPLOYMENT_REPORT.md` |
+| Permissions | `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()` | Header replay |
+| Asset caching | Hashed `/assets/*` immutable for a year, `/shots/*` a day, `/fonts/*` a year | `landing/vercel.json` |
+
+A strict `style-src 'self'` with no `'unsafe-inline'` was tested: React applies its inline style
+objects through CSSOM, so the page renders pixel-identically (same screenshot hash) and reports no
+violations. That is the policy shipped.
+
+**State of these headers:** they are in the repository and verified against a local replay of the
+build. Vercel has not deployed them yet, because the account is at its daily deployment cap; the
+live site still answers without them until the next build lands. Nothing in this table should be
+read as a claim about the live host until `DEPLOYMENT_REPORT.md` shows a deployment carrying it.
+
 ## Findings that remain open
 
 | Severity | Finding | Why it is still open |
@@ -62,7 +85,7 @@ offline-queue and sign-in work, for ten open findings in total:
 
 ```bash
 cd apps/backend
-TEAMOS_AUTH_MODE=local python3 -m pytest -q     # 58 passed
+TEAMOS_AUTH_MODE=local python3 -m pytest -q     # 70 passed, 1 skipped
 ```
 
 The authorisation tests are in `tests/test_auth.py`, the attachment tests in `tests/test_storage.py`,

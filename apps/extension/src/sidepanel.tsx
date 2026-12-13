@@ -294,16 +294,15 @@ function Sidepanel() {
           display: "flex",
           borderTop: "1px solid #1e293b",
           backgroundColor: "#0f172a",
-          padding: "6px 0",
-          overflowX: "auto"
+          padding: "6px 2px"
         }}>
         {TABS.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             style={{
-              flex: "1 0 auto",
-              minWidth: "56px",
+              flex: "1 1 0",
+              minWidth: 0,
               background: "none",
               border: "none",
               color: activeTab === tab.id ? "#38bdf8" : "#64748b",
@@ -317,8 +316,8 @@ function Sidepanel() {
               transition: "color 0.2s",
               padding: "2px 4px"
             }}>
-            <span style={{ fontSize: "16px" }}>{tab.icon}</span>
-            {tab.label}
+            <span style={{ fontSize: "14px", lineHeight: 1 }}>{tab.icon}</span>
+            <span style={{ fontSize: "9px", lineHeight: 1.1, whiteSpace: "nowrap" }}>{tab.label}</span>
           </button>
         ))}
       </div>

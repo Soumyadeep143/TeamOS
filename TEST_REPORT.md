@@ -189,6 +189,25 @@ The mobile spread is real: two runs on consecutive deployments scored 89 and 71.
 the hero heading, and it waits on the Inter web font under throttling. Self-hosting the font is the
 fix, and it has not been done yet.
 
+## Landing page: security headers and demo under CSP
+
+The production build was served by a local server replaying the exact headers from
+`landing/vercel.json`, then loaded with Playwright Chromium 131.
+
+| Check | Result |
+| --- | --- |
+| CSP violations at 390x844 and 1366x768 | 0 |
+| Console errors, page errors | 0 |
+| Fonts served from `/fonts/*` | Inter and JetBrains Mono both loaded, `document.fonts.check` true |
+| Demo duplicate detection | "Try a duplicate" then Share raised the similar-item alert, 83% word overlap against "Browser Use competitor analysis" |
+| Demo share | "Share anyway" grew the feed from 4 to 5 items |
+| Demo checklist recalculation | Unchecking a done item moved sprint progress from 67% to 50% |
+| Horizontal overflow | `scrollWidth == innerWidth` at both widths |
+| Lighthouse on the header-replayed build | performance 95, accessibility 100, best-practices 100, SEO 100, LCP 2.6s, FCP 2.0s, CLS 0, TBT 20ms |
+
+Before self-hosting the fonts the same build scored 87 with LCP 3.2s, because the font stylesheet was
+a render-blocking third-party request.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
