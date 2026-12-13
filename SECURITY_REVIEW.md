@@ -177,3 +177,20 @@ and `context.deleted` with actor, role, kind and attachments removed, readable a
 owner or admin only and scoped to the caller's workspace (six tests, including a plain member
 refused and a second workspace's records invisible). The log is a bounded in-memory ring per
 process, so it survives the request and not a restart; persistence belongs with the Postgres work.
+
+## Attachments are encrypted at rest, 14 December 2026
+
+The filesystem was never a trust boundary: a disk image, a backup, a mounted volume or a shell on the
+host reads files without going through this service. Attachment bytes are now encrypted with AES-GCM
+under a key derived from `TEAMOS_STORAGE_KEY`, with a fresh random nonce per file and the file's own
+header as associated data, so a blob cannot be moved between attachments or altered without the read
+failing rather than returning different bytes.
+
+Two refusals are deliberate and tested: a file written before encryption existed is not served, and a
+file written under a different key fails with a clear message instead of returning garbage. Production
+now refuses to start without `TEAMOS_STORAGE_KEY`, because a key derived from the public repository
+secret is not encryption.
+
+**Still open:** object storage rather than the host filesystem (needs a bucket and a credential the
+owner creates); key rotation, which today means re-encrypting existing files and is not implemented;
+and the audit log's own durability.

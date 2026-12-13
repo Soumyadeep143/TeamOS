@@ -83,6 +83,12 @@ def startup_problems() -> List[str]:
             "secret is public."
         )
 
+    if is_production() and not os.getenv("TEAMOS_STORAGE_KEY", "").strip():
+        problems.append(
+            "TEAMOS_ENV=production requires TEAMOS_STORAGE_KEY: without it attachment bytes are "
+            "encrypted with a key derived from a secret that is public in this repository."
+        )
+
     if mode == "supabase":
         url = os.getenv("TEAMOS_SUPABASE_URL", "").strip()
         legacy_secret = os.getenv("TEAMOS_SUPABASE_JWT_SECRET", "").strip()

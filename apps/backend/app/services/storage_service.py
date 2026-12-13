@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
+from app.services.attachment_crypto import EncryptionError, decrypt, encrypt
+
 MAX_ATTACHMENT_BYTES = int(os.getenv("TEAMOS_MAX_ATTACHMENT_BYTES", str(2 * 1024 * 1024)))
 RETENTION_SECONDS = int(os.getenv("TEAMOS_ATTACHMENT_TTL_SECONDS", str(7 * 24 * 3600)))
 SIGNED_URL_TTL_SECONDS = int(os.getenv("TEAMOS_SIGNED_URL_TTL_SECONDS", "300"))
@@ -91,7 +93,9 @@ class StorageService:
 
         attachment_id = f"att-{uuid.uuid4().hex[:12]}"
         path = STORAGE_DIR / f"{attachment_id}{ALLOWED_MIME[mime_type]}"
-        path.write_bytes(raw)
+        # Encrypted before it reaches the disk; byte_size below is the plaintext size,
+        # which is what the record and the limit are about.
+        path.write_bytes(encrypt(raw))
         os.chmod(path, 0o600)
 
         now = time.time()
@@ -120,7 +124,10 @@ class StorageService:
 
     def read(self, attachment_id: str, workspace_id: str) -> Tuple[bytes, str]:
         attachment = self.get(attachment_id, workspace_id)
-        return attachment.path.read_bytes(), attachment.mime_type
+        try:
+            return decrypt(attachment.path.read_bytes()), attachment.mime_type
+        except EncryptionError as exc:
+            raise AttachmentError(str(exc), status_code=500) from exc
 
     # ---- deletion and retention -------------------------------------------
     def delete(self, attachment_id: str, workspace_id: str, requester_id: str, requester_role: str) -> bool:

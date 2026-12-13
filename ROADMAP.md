@@ -51,7 +51,7 @@ Still to do before P0-1 can be called VERIFIED:
 | 7 | Supabase sign-in in the side panel (supabase-js, refresh, sign-out) | 15 December 2026, once the project credentials exist |
 | 8 | Offline share queue with replay on reconnect | 16 December 2026 |
 | 9 | Fail-closed auth default, rate limiting, audit log for membership and deletion | 17 December 2026. Landed 14 December: the fail-closed start-up guard (`app/core/config_guard.py`) and a fixed-window limiter on `/auth/dev-token` (`app/core/rate_limit.py`), 13 tests. Remaining: the audit log for membership changes and deletions. |
-| 10 | Object storage for attachments with encryption at rest | 18 December 2026 |
+| 10 | Object storage for attachments with encryption at rest | 18 December 2026. Encryption at rest landed 14 December (`app/services/attachment_crypto.py`, AES-GCM, fresh nonce per file, refuses a plaintext or wrong-key file, 7 tests); production now refuses to start without `TEAMOS_STORAGE_KEY`. Remaining: object storage, which needs a bucket and a credential the owner has to create. |
 
 ## P2: product depth
 

@@ -149,6 +149,8 @@ forgeable tokens:
 - `TEAMOS_AUTH_MODE=supabase`
 - `TEAMOS_SUPABASE_URL=https://<project>.supabase.co` (or `TEAMOS_SUPABASE_JWT_SECRET` for a legacy
   HS256 project)
+- `TEAMOS_STORAGE_KEY`, a real secret, or attachments would be encrypted with a key derived from the
+  public repository secret
 - `TEAMOS_DATABASE_URL` for persistence, and `TEAMOS_CORS_ORIGINS` for the landing origin
 
 With `TEAMOS_ENV` unset the service behaves exactly as before, which is what keeps a local clone and

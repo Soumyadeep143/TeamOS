@@ -18,6 +18,7 @@ def clean_env(monkeypatch):
         "TEAMOS_JWT_SECRET",
         "TEAMOS_SUPABASE_URL",
         "TEAMOS_SUPABASE_JWT_SECRET",
+        "TEAMOS_STORAGE_KEY",
     ):
         monkeypatch.delenv(key, raising=False)
 
@@ -58,6 +59,7 @@ def test_production_supabase_needs_a_verification_source(monkeypatch):
     monkeypatch.setenv("TEAMOS_AUTH_MODE", "supabase")
     assert any("TEAMOS_SUPABASE_URL" in p for p in startup_problems())
     monkeypatch.setenv("TEAMOS_SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setenv("TEAMOS_STORAGE_KEY", "a-real-storage-key")
     assert startup_problems() == []
 
 
@@ -65,6 +67,7 @@ def test_production_supabase_with_only_a_legacy_secret_is_allowed(monkeypatch):
     monkeypatch.setenv("TEAMOS_ENV", "production")
     monkeypatch.setenv("TEAMOS_AUTH_MODE", "supabase")
     monkeypatch.setenv("TEAMOS_SUPABASE_JWT_SECRET", "legacy-project-secret")
+    monkeypatch.setenv("TEAMOS_STORAGE_KEY", "a-real-storage-key")
     assert startup_problems() == []
 
 
@@ -84,3 +87,13 @@ def test_auth_mode_and_the_guard_agree(monkeypatch):
 
     monkeypatch.setenv("TEAMOS_AUTH_MODE", "supabase")
     assert auth_mode() == config_guard.effective_auth_mode() == "supabase"
+
+
+def test_production_refuses_without_a_storage_key(monkeypatch):
+    monkeypatch.setenv("TEAMOS_ENV", "production")
+    monkeypatch.setenv("TEAMOS_AUTH_MODE", "supabase")
+    monkeypatch.setenv("TEAMOS_SUPABASE_URL", "https://project.supabase.co")
+    assert any("TEAMOS_STORAGE_KEY" in p for p in startup_problems())
+
+    monkeypatch.setenv("TEAMOS_STORAGE_KEY", "a-real-storage-key")
+    assert startup_problems() == []
