@@ -59,6 +59,8 @@ Updated 13 December 2026: authentication and workspace isolation were implemente
 | Role checks | Own presence only for members, admin/owner for others, author or admin to delete a share | PASS |
 | Supabase accounts | Verifier implemented against the project JWKS; no project configured, so no real account has signed in | BLOCKED |
 | Offline share queue | Shares made during an outage are queued in `chrome.storage.local`, replayed oldest first, and a 4xx is never queued. Proven in a browser | PASS |
+| Cold start handling | The panel names the free Render instance, the sleep window and the wake time, reports attempt and elapsed wait, exposes a progressbar, and recovers on its own. 7 browser checks | PASS |
+| Warm-up loops | None in this repository: no cron ping, no self-ping, no external uptime checker. Searched the whole tree | PASS (nothing to remove) |
 | Panel sign-in via Supabase | Sign-in form, password grant and refresh path are written and build clean; untested until a project exists | BLOCKED |
 
 ## 6. Configuration

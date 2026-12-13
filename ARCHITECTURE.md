@@ -82,7 +82,7 @@ In memory today, but every entity carries what a Postgres schema would need:
 
 | Failure | What happens |
 | --- | --- |
-| Backend unreachable | The panel shows "The TeamOS backend is not reachable"; tabs do not render empty shells |
+| Backend unreachable or cold | The panel shows a waiting state: attempt number, elapsed seconds, the next retry, a progressbar for assistive tech, and a plain explanation that a free Render instance sleeps after 15 minutes and takes about a minute to wake. It retries on a 2s to 30s backoff and recovers without a reload. Nothing keeps the service warm on purpose |
 | Token expired | The next call is 401; the panel refetches a local token on reload |
 | Socket drop | Reconnect with exponential backoff (1s to 30s), then `onResync` so the panel refetches |
 | Attachment expired | 410 from the signed URL, and the sweep removes the file |

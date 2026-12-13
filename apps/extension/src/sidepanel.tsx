@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ensureSession, signIn } from "./session";
+import { COLD_START_HINT, coldStartStatus, retryDelayMs } from "./cold-start";
 import { Team } from "./sidepanel/Team";
 import { Feed } from "./sidepanel/Feed";
 import { Tasks } from "./sidepanel/Tasks";
@@ -32,6 +33,9 @@ function Sidepanel() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [signingIn, setSigningIn] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [startedAt] = useState(() => Date.now());
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +46,22 @@ function Sidepanel() {
       cancelled = true;
     };
   }, []);
+
+  // While the backend is unreachable, keep trying on a backoff and keep the wait visible.
+  useEffect(() => {
+    if (!sessionState || sessionState.ready || sessionState.needsSignIn) return;
+    const tick = setInterval(() => setNowTick(Date.now()), 1000);
+    const retry = setTimeout(async () => {
+      setAttempt((value) => value + 1);
+      setNowTick(Date.now());
+      const next = await ensureSession();
+      setSessionState(next);
+    }, retryDelayMs(attempt + 1));
+    return () => {
+      clearInterval(tick);
+      clearTimeout(retry);
+    };
+  }, [sessionState, attempt]);
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -167,10 +187,61 @@ function Sidepanel() {
   }
 
   if (!sessionState.ready) {
+    const status = coldStartStatus(attempt + 1, nowTick - startedAt);
     return (
-      <div style={{ padding: "24px", fontFamily: "inherit", color: "#f8fafc", backgroundColor: "#0f172a", height: "100vh", boxSizing: "border-box" }}>
-        <h3 style={{ color: "#38bdf8", marginTop: 0 }}>TeamOS needs a session</h3>
-        <p style={{ fontSize: "13px", color: "#94a3b8", lineHeight: 1.5 }}>{sessionState.error}</p>
+      <div
+        style={{
+          padding: "24px",
+          fontFamily: "inherit",
+          color: "#f8fafc",
+          backgroundColor: "#0f172a",
+          height: "100vh",
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          gap: "10px"
+        }}>
+        <h3 style={{ color: "#38bdf8", margin: 0 }}>{status.label}</h3>
+        <p style={{ fontSize: "13px", color: "#cbd5e1", lineHeight: 1.5, margin: 0 }}>{status.detail}</p>
+        <div
+          role="progressbar"
+          aria-valuetext={`Attempt ${status.attempt}, waited ${status.elapsedSeconds} seconds`}
+          aria-valuenow={status.elapsedSeconds}
+          aria-valuemin={0}
+          aria-valuemax={60}
+          style={{ height: "4px", borderRadius: "2px", backgroundColor: "#1e293b", overflow: "hidden" }}>
+          <div
+            style={{
+              height: "100%",
+              width: `${Math.min(100, (status.elapsedSeconds / 60) * 100)}%`,
+              backgroundColor: "#38bdf8",
+              transition: "width 1s linear"
+            }}
+          />
+        </div>
+        <p style={{ fontSize: "12px", color: "#94a3b8", lineHeight: 1.5, margin: 0 }}>{COLD_START_HINT}</p>
+        {sessionState.error && (
+          <p style={{ fontSize: "11px", color: "#64748b", margin: 0 }}>{sessionState.error}</p>
+        )}
+        <button
+          type="button"
+          onClick={async () => {
+            setAttempt((value) => value + 1);
+            setNowTick(Date.now());
+            setSessionState(await ensureSession());
+          }}
+          style={{
+            alignSelf: "flex-start",
+            backgroundColor: "#0284c7",
+            color: "white",
+            border: "none",
+            padding: "8px 14px",
+            borderRadius: "6px",
+            fontWeight: 600,
+            cursor: "pointer"
+          }}>
+          Retry now
+        </button>
       </div>
     );
   }

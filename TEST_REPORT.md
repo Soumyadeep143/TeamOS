@@ -40,9 +40,13 @@ in-memory store between tests, so the order of the suite does not matter.
 
 ```
 $ cd apps/extension && pnpm exec vitest run
-Test Files  1 passed (1)
-     Tests  8 passed (8)
+Test Files  2 passed (2)
+     Tests  16 passed (16)
 ```
+
+`tests/cold-start.test.ts` (8): the retry backoff runs 2s, 4s, 8s, 16s and caps at 30s; the waiting
+text names the attempt, the elapsed wait and the next retry; the hint names the free Render instance,
+the 15 minute sleep and the roughly one minute wake; and the text never claims the request succeeded.
 
 `tests/offline-queue.test.ts`: enqueue persists with attempts at zero; flush sends in order and
 clears; a failure keeps the item, records the error and stops the run so a dead backend is not
@@ -128,6 +132,21 @@ feedBefore + 1`. That passed on one run and failed on the next, because the back
 in-memory store, so the counts before and after are not comparable. The assertion is now content based
 (the queued URL is present after the replay and absent before it), which is what the check was always
 meant to prove. The flakiness was in the test, not in the queue.
+
+## Cold start: browser proof
+
+Backend deliberately down when the panel opened, then started mid-run (`/tmp/shots/cold-test.js`):
+
+```
+PASS | panel names the wait instead of failing silently | Waiting for the backend, attempt 2
+PASS | the message names the free instance and the wake time
+PASS | it says nothing is kept warm on purpose
+PASS | elapsed wait is reported | Waited 2s so far
+PASS | a progress element exposes the wait to assistive tech
+PASS | it does not claim the backend is ready
+PASS | panel recovers once the backend answers
+SUMMARY 7/7 checks passed
+```
 
 ## Landing page: interaction checks
 

@@ -72,6 +72,15 @@ curl -s -X POST "https://api.vercel.com/v11/projects?teamId=$TEAM" \
 
 After that, a push to `main` is the whole deploy.
 
+## Render free tier policy
+
+Recorded so no later pass invents a warm-up loop:
+
+- A free Render web service sleeps after 15 minutes without inbound traffic and takes about a minute to wake. The workspace shares 750 free instance-hours a month, so one service held warm around the clock would use 720 of them.
+- Nothing is kept warm. No cron ping, no self-ping, no external uptime checker exists in this repository, and none should be added.
+- Cold first requests are handled in the interface: the side panel's waiting state names the free instance, the sleep window and the likely wait, shows the attempt and elapsed time with a progressbar, and retries on a 2s to 30s backoff until the backend answers.
+- TeamOS has no backend on Render at all today. The API runs on localhost for the tests, so there is no deployed service to keep warm or to wake.
+
 ## What is not deployed, and why
 
 - **The extension.** There is no Chrome Web Store listing and no signed release. Installing means
