@@ -4,6 +4,66 @@ Audited 13 December 2026 against commit `7d74ae7` plus the landing page work in 
 Every claim below was checked by running the code, calling the routes, or loading the built
 extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NOT APPLICABLE**.
 
+## Extension installation and permissions, measured 14 December 2026
+
+Run against the unpacked Plasmo build in Chromium, not read off the source: the manifest was
+read, then every claim below was checked in the running extension.
+
+### What the manifest granted, before this pass
+
+`permissions`: `sidePanel`, `storage`, `tabs`, `scripting`, `contextMenus`, `notifications`.
+`host_permissions`: `<all_urls>`. Content script on `<all_urls>`. `web_accessible_resources`:
+`sidepanel.html` for `<all_urls>`. Background: a service worker. `chrome.permissions.getAll()`
+in the running extension matched the manifest exactly.
+
+### Granted versus needed
+
+| Permission | Needed? | Evidence |
+| --- | --- | --- |
+| `sidePanel` | Yes | The product is a Chrome side panel; `side_panel.default_path` is set |
+| `storage` | Yes | After a session, `chrome.storage.local` holds exactly one key, `teamos.session`, 361 bytes. Nothing else is stored |
+| `tabs` | Probably not | `chrome.tabs.query` still returns `url` and `title` because `<all_urls>` is granted. Removal candidate, but it cannot be validated until the presence defect below is fixed, since presence is what consumes it |
+| `scripting` | No | No call to `chrome.scripting` or `executeScript` anywhere in `src`. **Removed in this pass**; the granted set shrank and the extension still builds and loads |
+| `contextMenus` | Yes | Two menus are created on install and the click handler shares the page or the selection |
+| `notifications` | Yes | The context-menu share posts a notification on success |
+| `<all_urls>` host | Yes, but wide | The content script is declared on `<all_urls>` and presence reads any site. A store reviewer will ask why every site |
+| `web_accessible_resources` for `sidepanel.html` on `<all_urls>` | No | Only the injected fallback iframe needs it. As written, any web page can embed the panel page. Narrowing candidate |
+| Content script on every page | Questionable | It injects a 400px iframe and logs to the console of every page you visit, for a feature used only when the user clicks the popup. An on-demand `executeScript` would need `scripting` back, so the two decisions trade against each other |
+
+### What leaves the browser
+
+Presence sends `Active on <domain> (Researching: <first 30 characters of the page title>)`.
+The path, query string, fragment and page content are not sent, and browser or extension pages
+are skipped. That rule now lives in `apps/extension/src/presence.ts` with seven tests that pin it,
+including that a URL with a path, a token and a fragment produces none of them.
+
+`chrome.storage.local` after a session holds only the session record. No page content, no
+screenshots, no queue once it drains.
+
+### Open defect found by this audit: presence does not reach the backend
+
+Three instrumented runs, each opening the panel, letting it store a session, then activating and
+navigating a tab and waiting up to ten seconds: **zero `PATCH /member/{user_id}` requests** reached
+the backend, and the member record still held the seeded activity.
+
+What was ruled out, in the running extension:
+
+- The service worker is alive and is the built one: `chrome.runtime.getContexts` reports one
+  BACKGROUND context, and evaluating inside the worker shows it can query the active tab and can
+  reach the backend (a probe PATCH came back 401 without a token, which is the right answer).
+- The presence code is in the built background bundle (`Researching`, `onActivated`, `member/`
+  all present), and the config resolves `API_BASE_URL` to `http://localhost:8000` in the worker.
+- The panel does store `teamos.session` with a `userId`, and the worker can read that key.
+
+So the listeners are registered, the worker has everything it needs, and the request never leaves.
+The next step is a log line in the worker's presence path read through the worker console, which is
+a smaller step than guessing at it. Until then this is an open defect against a core product claim:
+active-tab presence is not working, whatever the seeded screenshots suggest.
+
+One defect found and fixed on the way: the worker posted presence as a hardcoded `"user-1"`. With a
+real account that call would either be refused or attribute one person's activity to another. It now
+loads the stored session and posts as the signed-in user, and skips when there is no session.
+
 ## Audit refresh, 14 December 2026
 
 The body below was audited against `7d74ae7`. Since then the following changed, each with

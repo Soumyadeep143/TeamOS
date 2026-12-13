@@ -1,4 +1,5 @@
-import { shareContext, updateMemberPresence } from "@teamos/sdk";
+import { setSession, shareContext, updateMemberPresence } from "@teamos/sdk";
+import { presenceActivity } from "../presence";
 
 declare const chrome: any;
 
@@ -22,18 +23,49 @@ let lastUrl = "";
 let lastTitle = "";
 let isDebouncing = false;
 
+/**
+ * The background worker runs in its own context, so the session the panel stored has
+ * to be loaded here too. Without this the worker posted presence as a fixed "user-1",
+ * which is wrong the moment a real account signs in: the backend would refuse it, or
+ * worse, attribute one person's activity to another.
+ */
+async function loadSession(): Promise<string | null> {
+  try {
+    const stored = await chrome.storage.local.get("teamos.session");
+    const session = stored?.["teamos.session"];
+    if (!session?.accessToken) {
+      setSession(null);
+      return null;
+    }
+    setSession(session);
+    return session.userId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+chrome.storage.onChanged.addListener((changes: any, area: string) => {
+  if (area === "local" && changes["teamos.session"]) {
+    loadSession();
+  }
+});
+
 async function updatePresence(url: string, title: string) {
-  if (!url || url.startsWith("chrome://") || url.startsWith("chrome-extension://")) {
+  const activity = presenceActivity(url, title);
+  if (!activity) {
     return;
   }
 
-  // Format current activity message
-  const domain = new URL(url).hostname;
-  const currentActivity = `Active on ${domain} (Researching: ${title.slice(0, 30)})`;
+  const userId = await loadSession();
+  if (!userId) {
+    // No session yet: there is nobody to attribute this to, and the backend would
+    // refuse the call anyway.
+    return;
+  }
 
   try {
-    await updateMemberPresence("user-1", {
-      current_activity: currentActivity,
+    await updateMemberPresence(userId, {
+      current_activity: activity.currentActivity,
       status: "online"
     });
   } catch (error) {
