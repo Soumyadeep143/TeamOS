@@ -8,6 +8,12 @@
  * the unprefixed names stay as a fallback so the test suite and a plain Node run still
  * work.
  */
+// The extension has no Node types and no @types/node dependency, so `process` is
+// declared here with just what this module uses. esbuild replaces the
+// `process.env.PLASMO_PUBLIC_*` references textually at build time, so this
+// declaration never reaches the bundle.
+declare const process: { env: Record<string, string | undefined> };
+
 const env: Record<string, string | undefined> = process.env ?? {};
 
 export const API_BASE_URL =

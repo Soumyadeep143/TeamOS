@@ -394,6 +394,38 @@ whole auth half of P0-1 and P0-2, and it stays BLOCKED until a user exists.
 
 Backend suite: 95 passed, 0 skipped.
 
+## Baseline, 14 December 2026 00:47 IST
+
+Recorded before any change under the master engineering directive, at commit `3e11d2a`
+with the config typecheck fix below applied.
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Backend | `python3 -m pytest -q` (with `TEAMOS_SUPABASE_URL` set) | 95 passed, 6 skipped |
+| Landing | `npx vitest run` | 33 passed |
+| Extension | `npx vitest run` | 21 passed, 3 skipped |
+| Landing typecheck | `npx tsc --noEmit` | clean |
+| Extension typecheck | `npx tsc --noEmit` | clean after this fix; it failed before |
+| Landing build | `npm run build` | exit 0 |
+| Extension build | `plasmo build` with the project URL and publishable key | exit 0, key inlined once in the side panel bundle |
+| Live site | `GET https://teamos-landing.vercel.app/` | 200 in 0.11s |
+
+The six backend skips are `tests/test_live_auth.py`, which needs a real account and
+says so in the skip reason. The three extension skips are the live Supabase tests, which
+need `SUPABASE_URL` and the client key in the environment.
+
+**Typecheck fix in this pass.** `packages/config/src/index.ts` referenced `process`
+without any Node types available to the extension, so `tsc --noEmit` failed on that
+module before this change. It now declares the one thing it uses, which esbuild replaces
+at build time anyway; the extension typechecks clean and the build still inlines the
+project URL and key.
+
+**Live deployment is behind the repository.** The newest Vercel deployment is
+`e5eeae8`; the site answers 200 and sends `Strict-Transport-Security`, but not the
+Content-Security-Policy, `X-Frame-Options`, `Referrer-Policy` or `Permissions-Policy`
+that `landing/vercel.json` now defines. The account is at its daily deployment cap, so
+five landing commits are committed and undeployed.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
