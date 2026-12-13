@@ -12,6 +12,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | Panel structure | One shell (`sidepanel.tsx`) with eight tab components under `sidepanel/`. Tab switching verified in a browser | PASS |
 | Styling system | Inline style objects duplicated across components. No tokens, no shared primitives, no dark/light handling | FAIL |
 | Panel navigation at 430px | Was FAIL: eight tabs at `minWidth: 56px` needed horizontal scrolling. Fixed: tabs are `flex: 1 1 0` with `minWidth: 0`, 14px icons, 9px labels. Measured `scrollWidth == clientWidth` on the strip at 430, 380 and 340px with all eight tabs rendered | PASS (local build, not yet deployed) |
+| Panel page background | Was FAIL: no body margin reset, so the browser's default 8px margin showed as a white gutter around the dark panel, with the scrollbar over the right edge. Now `html,body{margin:0;padding:0;background:#0b1220}` in both the panel and the popup; captures have no light pixels on their outer ring | PASS |
 | Popup | Renders, and its one action posts `TOGGLE_SIDEBAR` to the active tab, falling back to opening the dashboard URL | PASS |
 | Landing page | Vite + React + TS, eight sections, responsive at twelve viewports, 26 tests | PASS |
 | Landing page framework choice | Separate `landing/` package outside the pnpm workspace, so the extension build is untouched | PASS |

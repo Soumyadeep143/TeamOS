@@ -256,6 +256,28 @@ PLAYWRIGHT=<path>/playwright-core CHROME_PATH=<path>/chrome node scripts/check-o
 drift back to a see-through header: an opaque `background-color`, no `backdrop-filter`, a border or
 shadow on the scrolled state, and `scroll-margin-top` on sections. The landing suite is 30 tests.
 
+## Hero capture: white gutter and frame framing
+
+The reshoot exposed a second defect, this one in the extension rather than the site. The panel page had
+no body reset, so the browser's default 8px margin showed as a white gutter down both sides of the dark
+panel, with a scrollbar painted over the right edge. In the hero that white band sat directly beside the
+last tab and read as "Timeline" being clipped by the device frame.
+
+**Fix.** The side panel and the popup now inject `html,body{margin:0;padding:0;background:#0b1220}`
+before rendering. The captures are 430x880 with the panel background out to every edge: the outer ring
+of `02-dashboard.png` is `rgb(15, 23, 42)` on all four sides, and the tab strip's last edge sits 2px
+inside the image, which is itself 11px inside the frame.
+
+**The check** is `landing/scripts/check-hero-shot.mjs`. At three viewports it asserts the hero image
+sits inside the frame with margins equal to within 1px and at least 8px on every side, that its
+rendered aspect matches its natural aspect (so nothing is cropped), and that the outer ring of the
+source capture carries no light pixel (luminance over 90), which is what the white gutter was.
+
+| Run | Result |
+| --- | --- |
+| Current capture | PASS |
+| Control: the previous capture with the white gutter restored | FAIL, 3 problems, max edge luminance 255 |
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.

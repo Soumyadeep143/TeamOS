@@ -1,6 +1,15 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 function IndexPopup() {
+  useEffect(() => {
+    const style = document.createElement("style");
+    style.textContent = "html,body{margin:0;padding:0;background:#0b1220;color-scheme:dark}";
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, []);
+
   const openSidePanel = () => {
     console.log("Open Side Panel button clicked!");
     // Send message to active tab to open side panel

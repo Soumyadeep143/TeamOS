@@ -37,6 +37,17 @@ function Sidepanel() {
   const [startedAt] = useState(() => Date.now());
   const [nowTick, setNowTick] = useState(() => Date.now());
 
+  // The panel is a page: without a reset the browser's default 8px body margin
+  // leaves a white gutter around the dark UI, which reads as a clipped panel.
+  useEffect(() => {
+    const style = document.createElement("style");
+    style.textContent = "html,body{margin:0;padding:0;background:#0b1220;color-scheme:dark}";
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     ensureSession().then((state) => {
