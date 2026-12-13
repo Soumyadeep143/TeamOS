@@ -46,7 +46,14 @@ class Principal:
 
 
 def auth_mode() -> str:
-    return os.getenv("TEAMOS_AUTH_MODE", "local").strip().lower()
+    """The mode this process actually runs in.
+
+    Delegated so there is one answer rather than two: the start-up guard and the
+    verifier must never disagree about whether a configuration is acceptable.
+    """
+    from app.core.config_guard import effective_auth_mode
+
+    return effective_auth_mode()
 
 
 def _local_secret() -> str:

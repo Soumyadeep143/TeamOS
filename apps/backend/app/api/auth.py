@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.core.auth import WorkspaceContext, get_principal, get_workspace
 from app.core.security import Principal, TokenError, auth_mode, issue_local_token
+from app.core.rate_limit import client_key, dev_token_limiter
 from app.core.store import db
 
 logger = logging.getLogger("teamos.api.auth")
@@ -59,6 +60,9 @@ def dev_token(payload: DevTokenRequest, request: Request):
     the loopback interface. A deployed instance in local mode therefore does not
     hand out tokens to the internet, and supabase mode answers 404.
     """
+    # Twenty a minute from one client: enough for a developer restarting the panel,
+    # not enough to walk a list of user ids looking for a workspace to join.
+    dev_token_limiter.check(client_key(request))
     if auth_mode() != "local":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     client_host = request.client.host if request.client else ""

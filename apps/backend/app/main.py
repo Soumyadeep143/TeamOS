@@ -15,6 +15,7 @@ from app.api.tasks import router as tasks_router
 from app.api.timeline import router as timeline_router
 from app.api.websocket import router as websocket_router, ws_router
 from app.api.workspace import router as workspace_router
+from app.core.config_guard import enforce_startup_configuration
 from app.core.security import auth_mode
 from app.core.store import db
 from app.services.storage_service import storage
@@ -25,6 +26,9 @@ logging.basicConfig(
     handlers=[logging.StreamHandler()],
 )
 logger = logging.getLogger("teamos.main")
+
+# Fail closed before anything is served. See app/core/config_guard.py.
+enforce_startup_configuration()
 
 app = FastAPI(
     title="TeamOS Backend",

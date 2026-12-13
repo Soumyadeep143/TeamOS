@@ -138,3 +138,18 @@ Captured from the built extension running against the local backend: `01-popup`,
 `03-team`, `04-feed`, `05-tasks`, `06-ai`, `07-knowledge`, `08-search`, `09-timeline`,
 `10-search-query`, `11-feed-after-share`. The backend was seeded through its own REST API before
 capture, and `11-feed-after-share` is the result of a share typed into the panel during the run.
+
+## Required configuration for a production backend, 14 December 2026
+
+The service now refuses to start in production without these, which is deliberate
+(`app/core/config_guard.py`). A deploy that omits them fails loudly at boot instead of serving
+forgeable tokens:
+
+- `TEAMOS_ENV=production`
+- `TEAMOS_AUTH_MODE=supabase`
+- `TEAMOS_SUPABASE_URL=https://<project>.supabase.co` (or `TEAMOS_SUPABASE_JWT_SECRET` for a legacy
+  HS256 project)
+- `TEAMOS_DATABASE_URL` for persistence, and `TEAMOS_CORS_ORIGINS` for the landing origin
+
+With `TEAMOS_ENV` unset the service behaves exactly as before, which is what keeps a local clone and
+the test suite working.

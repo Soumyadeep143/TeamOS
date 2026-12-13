@@ -129,3 +129,23 @@ TEAMOS_AUTH_MODE=local python3 -m pytest -q     # 70 passed, 1 skipped
 
 The authorisation tests are in `tests/test_auth.py`, the attachment tests in `tests/test_storage.py`,
 and the pre-existing behaviour tests in `tests/test_main.py` (all preserved, all now authenticated).
+
+## Fail-closed configuration, 14 December 2026
+
+**Closed: a deployment could serve forgeable tokens with no configuration.** The auth mode defaulted
+to `local`, which signs HS256 tokens with a secret committed to this repository, and the verifier
+accepted them from any client. The loopback restriction on `/auth/dev-token` limited who could be
+handed a token, not who could present a forged one.
+
+Now `TEAMOS_ENV=production` refuses to start when the auth mode is unset, when it is `local`, or when
+supabase mode has neither a project URL nor a legacy project secret (`app/core/config_guard.py`,
+nine tests). Development behaviour is unchanged, so a clone still runs with no configuration.
+
+**Added: rate limiting on the endpoint that mints identities.** `/auth/dev-token` accepts twenty
+requests a minute per client and answers 429 with `Retry-After` beyond that (`app/core/rate_limit.py`,
+four tests). Per process, not per cluster, and stated as such.
+
+**Still open, with severity:** the audit log for membership changes and deletions does not exist
+(medium, tracked as P1 item 9); reads come from the in-memory copy loaded at start-up, so the API
+assumes one instance (medium, P1 item 6); the rate limiter does not survive multiple workers (low,
+documented above).

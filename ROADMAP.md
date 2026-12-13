@@ -50,7 +50,7 @@ Still to do before P0-1 can be called VERIFIED:
 | 6 | Postgres persistence with Alembic migrations, workspace_id and RLS on every table | 15 December 2026. Schema, models and the initial migration are written and verified by applying them to a temporary database (5 tests); it needs a Postgres URL to run for real. The row level security migration is written too; a Postgres-only test skips until TEAMOS_TEST_POSTGRES_URL is set, so the policies run the moment a database exists. |
 | 7 | Supabase sign-in in the side panel (supabase-js, refresh, sign-out) | 15 December 2026, once the project credentials exist |
 | 8 | Offline share queue with replay on reconnect | 16 December 2026 |
-| 9 | Fail-closed auth default, rate limiting, audit log for membership and deletion | 17 December 2026 |
+| 9 | Fail-closed auth default, rate limiting, audit log for membership and deletion | 17 December 2026. Landed 14 December: the fail-closed start-up guard (`app/core/config_guard.py`) and a fixed-window limiter on `/auth/dev-token` (`app/core/rate_limit.py`), 13 tests. Remaining: the audit log for membership changes and deletions. |
 | 10 | Object storage for attachments with encryption at rest | 18 December 2026 |
 
 ## P2: product depth
@@ -61,6 +61,25 @@ Still to do before P0-1 can be called VERIFIED:
 | 12 | AI engine key and a real research run end to end | Blocked on a model key |
 | 13 | Side panel design system, and the eight-tab navigation fixed at 430px | 24 December 2026 |
 | 14 | Chrome Web Store listing with a signed release | Needs an owner decision and a developer account |
+
+## Fail-closed authentication, 14 December 2026
+
+The default that needed closing: with nothing set, the service ran in local auth mode and signed
+tokens with a secret written in this repository. That is the right default for a clone and the wrong
+one for a deployment, and nothing distinguished the two. Anyone who read the source could mint a
+token for any user id.
+
+`TEAMOS_ENV=production` now makes the difference explicit, and in production the process refuses to
+start unless the auth mode is set to something other than `local` and supabase mode has a URL (or a
+legacy project secret) to verify tokens against. Refusing to start is the point: a service that boots
+with forgeable credentials and logs a warning runs that way for a month.
+
+`/auth/dev-token` is limited to twenty requests a minute per client. It is the one endpoint that mints
+an identity from whatever user id the caller names, so an unbounded rate there is a way to search for
+a workspace that will accept you. The limiter is per process, which is its honest scope: behind
+several workers each counts separately, and it is not a defence against a distributed flood.
+
+Not done yet, and not claimed: the audit log for membership changes and deletions.
 
 ## How the dates were set
 

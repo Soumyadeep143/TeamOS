@@ -30,6 +30,16 @@ def ws_headers(user_id: str = "user-1", workspace_id: str = DEMO_WORKSPACE_ID) -
 
 
 @pytest.fixture(autouse=True)
+def reset_rate_limits():
+    """The dev-token limiter is process-wide; a suite that mints tokens must not trip it."""
+    from app.core.rate_limit import dev_token_limiter
+
+    dev_token_limiter.reset()
+    yield
+    dev_token_limiter.reset()
+
+
+@pytest.fixture(autouse=True)
 def reset_store():
     db.workspaces.clear()
     db.members.clear()
