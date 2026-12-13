@@ -1,5 +1,11 @@
 # Deployment report
 
+## Live, current build
+
+The production alias serves the build of the latest commit on `main`. As of 13 December 2026 that is
+`053da5b` (authenticated backend, updated status and limits copy on the page). The site is static, so
+a commit that only touches repo docs rebuilds identical output.
+
 ## Live
 
 | Surface | URL | Host | Status |
@@ -26,6 +32,8 @@ Deployment history on the project, all triggered by a push to `main`, no manual 
 | `b9561e0` | Use a colon in the page title instead of a dash | READY |
 | `523ac53` | Fix heading order and image aspect ratio, load fonts without blocking first paint | READY |
 | `7d74ae7` | Serve a 64px favicon instead of the 576KB extension icon | READY |
+| `6357850` | Audit TeamOS, record the API inventory and the test, responsive and deployment evidence | READY |
+| `053da5b` | Authenticate TeamOS and isolate workspaces | READY |
 
 Each push appeared in the Vercel deployment list within seconds with the commit sha as its source,
 built, and moved to READY without any API call from this side.
