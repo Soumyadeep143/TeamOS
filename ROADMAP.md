@@ -20,7 +20,7 @@ the backend is not deployed, so nothing here is VERIFIED.
 
 | # | Item | Target |
 | --- | --- | --- |
-| 6 | Postgres persistence with Alembic migrations, workspace_id and RLS on every table | 15 December 2026. Schema, models and the initial migration are written and verified by applying them to a temporary database (5 tests); it needs a Postgres URL to run for real. RLS policies are the remaining piece. |
+| 6 | Postgres persistence with Alembic migrations, workspace_id and RLS on every table | 15 December 2026. Schema, models and the initial migration are written and verified by applying them to a temporary database (5 tests); it needs a Postgres URL to run for real. The row level security migration is written too; a Postgres-only test skips until TEAMOS_TEST_POSTGRES_URL is set, so the policies run the moment a database exists. |
 | 7 | Supabase sign-in in the side panel (supabase-js, refresh, sign-out) | 15 December 2026, once the project credentials exist |
 | 8 | Offline share queue with replay on reconnect | 16 December 2026 |
 | 9 | Fail-closed auth default, rate limiting, audit log for membership and deletion | 17 December 2026 |

@@ -58,3 +58,34 @@ side panel. Findings:
   outside the visible strip until it is scrolled. This is a real layout fault, it is visible in the
   screenshots on the landing page, and it is listed under known limits rather than hidden.
 - The popup was captured at 340x250. Its content is a fixed 300px column, so it does not reflow.
+
+## Touch targets: correcting an earlier claim
+
+An independent harness reported TeamOS as zero of twelve viewports clean on touch targets while this
+report claimed no control under 40px. The harness was right and this report was wrong.
+
+**Why.** The earlier check measured only `button` and `a.btn`. The page has 31 interactive elements at
+mobile and 38 at desktop. The missing ones were plain anchors and inputs: six checklist checkboxes at
+14x14, seven footer links at 16px tall, six desktop nav links at 23px, three feed title links at 16px,
+and the brand link at 30px.
+
+**Measured on the live build `e5eeae8`** with selector `a[href], button, input:not([type=hidden]),
+select, textarea, [role=button], [tabindex]:not([tabindex="-1"])`:
+
+| Viewport | Interactive | Under 24px | Under 40px | Under 44px |
+| --- | --- | --- | --- | --- |
+| 320x568 | 31 | 13 | 18 | 20 |
+| 390x844 | 31 | 13 | 18 | 20 |
+| 768x1024 | 33 | 16 | 17 | 26 |
+| 1024x768 | 38 | 22 | 23 | 31 |
+| 1440x900 | 38 | 22 | 23 | 31 |
+| 1920x1080 | 38 | 22 | 23 | 31 |
+
+**Fixed in `abd6291`**: nav, footer, brand and feed links are 44px tall, mobile menu rows and the
+toggle are 44px, and each checklist row is a 44px label around a 24x24 checkbox. Re-measured at all
+twelve viewports on the fixed build: 0 elements under 24px everywhere; the only sub-40px elements are
+the six 24x24 checkboxes, each inside a 44px label that is the real click target.
+
+**Not yet live.** The fix is committed but not deployed: the Vercel deployment allowance is exhausted
+again, so production still serves `e5eeae8`. Until a build lands the harness will keep reporting the
+first table, correctly.
