@@ -310,6 +310,43 @@ INSERT`, which is the defect that had shipped.
 
 Backend suite: 77 passed, 0 skipped.
 
+## Supabase token verification
+
+Two modules, one with a stand-in JWKS endpoint and one against the real project.
+
+`tests/test_jwks_verification.py` (14 tests) serves a JWKS document from a local HTTP
+server and signs tokens with locally generated keys, so the real fetch, JSON parse, key
+selection, signature, audience and expiry checks all run. It covers a valid RS256 token,
+a token signed by a different key wearing the published kid, an unknown kid when two
+keys are published, a token with no kid when one key is published, wrong audience,
+expired token, HS256 against a project that publishes keys (refused), HS256 against a
+legacy project with no keys (accepted only with the secret), an unreachable JWKS, a 500
+from the JWKS endpoint, the cache serving three verifications from one fetch, and a
+malformed bearer value answering 401 rather than 500.
+
+`tests/test_supabase_project.py` (4 tests) runs against the real project when
+`TEAMOS_SUPABASE_URL` is set. Against `https://dpgwfhhkflbayhjrqwjx.supabase.co` the
+project publishes one ES256 (P-256) key, kid `c45f614e-7342-47fb-aa93-f54930bbe6d7`.
+Our verifier fetches it, selects it by kid, refuses a token forged with our own P-256 key
+under that kid, refuses an HS256 token outright because the project publishes asymmetric
+keys, and refuses a garbage token.
+
+**A hardening change came out of this.** The verifier used to pick the algorithm from the
+token's own header, so an HS256 token would be checked against the legacy shared secret
+even for a project that publishes asymmetric keys. It now fetches the project's keys
+first: keys published means asymmetric algorithms only; no keys published means the
+legacy HS256 secret, and a JWKS fetch failure fails closed rather than falling through.
+The empty-keys answer is cached, so a legacy project does not refetch on every request.
+
+### Still unproven
+
+No test here proves that Supabase issues a token our verifier accepts, because that
+needs a real account. Sign-in, token issuance, workspace resolution from a real `sub`,
+and the extension carrying a real session end to end remain unverified. That is the
+whole auth half of P0-1 and P0-2, and it stays BLOCKED until a user exists.
+
+Backend suite: 95 passed, 0 skipped.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.

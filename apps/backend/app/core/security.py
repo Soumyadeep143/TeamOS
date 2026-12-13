@@ -26,6 +26,11 @@ import jwt
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
 AUDIENCE = "authenticated"
+ASYMMETRIC_ALGORITHMS = {
+    "RS256", "RS384", "RS512",
+    "PS256", "PS384", "PS512",
+    "ES256", "ES384", "ES512",
+}
 JWKS_TTL_SECONDS = int(os.getenv("TEAMOS_JWKS_TTL_SECONDS", "600"))
 
 
@@ -74,12 +79,20 @@ class _JwksCache:
     def __init__(self) -> None:
         self._keys: Dict[str, Any] = {}
         self._fetched_at: float = 0.0
+        self._fetched = False
         self._lock = threading.Lock()
 
     def get(self, supabase_url: str) -> Dict[str, Any]:
+        """Return the project's signing keys, or an empty mapping.
+
+        An empty mapping means the endpoint answered and published nothing usable,
+        which is what a legacy HS256 project looks like. A fetch that fails for any
+        other reason raises, so a network problem can never be mistaken for "this
+        project has no keys" and fall through to the HMAC path.
+        """
         with self._lock:
             fresh = (time.time() - self._fetched_at) < JWKS_TTL_SECONDS
-            if self._keys and fresh:
+            if self._fetched and fresh:
                 return self._keys
             url = supabase_url.rstrip("/") + "/auth/v1/.well-known/jwks.json"
             try:
@@ -95,16 +108,16 @@ class _JwksCache:
                     keys[kid] = RSAAlgorithm.from_jwk(json.dumps(jwk))
                 elif kty == "EC":
                     keys[kid] = ECAlgorithm.from_jwk(json.dumps(jwk))
-            if not keys:
-                raise TokenError("Supabase JWKS contained no usable signing keys")
             self._keys = keys
             self._fetched_at = time.time()
+            self._fetched = True
             return keys
 
     def clear(self) -> None:
         with self._lock:
             self._keys = {}
             self._fetched_at = 0.0
+            self._fetched = False
 
 
 jwks_cache = _JwksCache()
@@ -114,26 +127,42 @@ def _verify_supabase(token: str) -> Dict[str, Any]:
     supabase_url = os.getenv("TEAMOS_SUPABASE_URL", "").strip()
     if not supabase_url:
         raise TokenError("TEAMOS_SUPABASE_URL is not configured")
-    header = jwt.get_unverified_header(token)
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.InvalidTokenError as exc:
+        # A bearer value that is not a JWT at all must be a 401, not a 500.
+        raise TokenError(f"token is not a valid JWT: {exc}") from exc
     alg = header.get("alg", "")
     kid = header.get("kid", "")
     options = {"verify_aud": True}
 
-    if alg == "HS256":
-        secret = os.getenv("TEAMOS_SUPABASE_JWT_SECRET", "").strip()
-        if not secret:
+    # The project's published keys decide which algorithms are acceptable, not the
+    # token's own header. A project that publishes asymmetric keys is never asked to
+    # verify an HMAC token, which closes the classic algorithm-confusion path.
+    keys = jwks_cache.get(supabase_url)
+    if keys:
+        if alg not in ASYMMETRIC_ALGORITHMS:
             raise TokenError(
-                "project signs tokens with HS256 but TEAMOS_SUPABASE_JWT_SECRET is not set"
+                f"project publishes asymmetric signing keys, so a '{alg}' token is refused"
             )
-        key: Any = secret
-    else:
-        keys = jwks_cache.get(supabase_url)
         if kid and kid in keys:
-            key = keys[kid]
+            key: Any = keys[kid]
         elif len(keys) == 1:
             key = next(iter(keys.values()))
         else:
             raise TokenError(f"no signing key matches kid '{kid}'")
+    else:
+        # A legacy project publishes no keys and signs with the shared secret.
+        secret = os.getenv("TEAMOS_SUPABASE_JWT_SECRET", "").strip()
+        if not secret:
+            raise TokenError(
+                "project publishes no signing keys and TEAMOS_SUPABASE_JWT_SECRET is not set"
+            )
+        if alg != "HS256":
+            raise TokenError(
+                f"project publishes no signing keys, so a '{alg}' token cannot be verified"
+            )
+        key = secret
 
     try:
         return jwt.decode(token, key, algorithms=[alg], audience=AUDIENCE, options=options)

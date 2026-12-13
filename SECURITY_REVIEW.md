@@ -72,6 +72,23 @@ Not proven, and not claimed: anything that involves a real access token. Sign-in
 token issuance, the backend verifying a Supabase token against the project's JWKS, and
 the extension end to end are still unexercised because there is no real user yet.
 
+## Token verification
+
+The Supabase path fetches the project's JWKS and verifies against the key that matches
+the token's kid. Two properties are now tested rather than assumed:
+
+- **The project decides the algorithm, not the token.** Previously an HS256 token was
+  verified with the legacy shared secret whenever that secret was configured, even for a
+  project publishing asymmetric keys. The verifier now reads the published keys first:
+  keys present means asymmetric algorithms only; no keys means the legacy HS256 secret;
+  a JWKS fetch failure fails closed.
+- **A malformed bearer value is a 401.** It used to escape the JWKS path as a 500.
+
+Against the real project, `tests/test_supabase_project.py` confirms the published key
+(one ES256 P-256 key), that a token forged with our own key under the published kid is
+refused, that an HS256 token is refused, and that a garbage token is refused. What is
+still unproven is that Supabase issues a token we accept, which needs a real account.
+
 ## Findings that remain open
 
 | Severity | Finding | Why it is still open |
