@@ -465,6 +465,24 @@ supabase mode does; and an existing member is never re-provisioned.
 
 Backend suite: 104 passed, 6 skipped.
 
+## Synchronisation and offline, in the real extension
+
+Two side panels loaded from the unpacked Plasmo build in Chromium, one local backend, run
+by `sync-test.js`. This is the extension itself, not a page that imitates it.
+
+| Step | Result |
+| --- | --- |
+| Share typed into panel A | appeared in panel B in 270 to 276ms across runs, no manual reload, through the socket event |
+| Backend stopped, then a share typed into panel A | panel showed "Saved locally. It will send when the backend is reachable again." with "1 share waiting to send" and a "Retry now" action |
+| Backend restarted, panel reloaded | the queued share flushed and appeared in the feed |
+
+Screenshots: the offline state with the queue notice, and the second panel showing the item
+that the first panel shared.
+
+What this does not prove: the same two panels against a Supabase-authenticated session,
+which needs the harness account, and a multi-instance backend, where the socket fan-out
+would need a shared pub/sub layer. Both are recorded rather than implied.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
