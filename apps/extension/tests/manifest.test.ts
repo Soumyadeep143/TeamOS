@@ -37,9 +37,22 @@ describe("extension footprint", () => {
     expect(popup).not.toContain("TOGGLE_SIDEBAR");
   });
 
-  it("keeps the permissions the product actually uses", () => {
-    for (const permission of ["storage", "sidePanel", "contextMenus", "notifications", "tabs"]) {
-      expect(manifest.permissions).toContain(permission);
-    }
+  it("does not request tabs, because <all_urls> already yields url and title", () => {
+    // Measured: with tabs removed, presence still posts and the popup still opens the panel.
+    expect(manifest.permissions).not.toContain("tabs");
+  });
+
+  it("keeps the permissions the product actually uses, and nothing else", () => {
+    expect([...manifest.permissions].sort()).toEqual(
+      ["contextMenus", "notifications", "sidePanel", "storage"].sort()
+    );
+  });
+
+  it("loads the notification icon through a build-time asset import, not a runtime path", () => {
+    // chrome.runtime.getURL("assets/icon.png") resolved to a file the build never emitted,
+    // so the share notification could not show its icon.
+    const background = readFileSync(join(root, "src/background/index.ts"), "utf8");
+    expect(background).toContain('from "url:../../assets/icon.png"');
+    expect(background).not.toContain('getURL("assets/icon.png")');
   });
 });

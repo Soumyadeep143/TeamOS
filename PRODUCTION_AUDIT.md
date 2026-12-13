@@ -22,16 +22,18 @@ in the running extension matched the manifest exactly.
 | --- | --- | --- |
 | `sidePanel` | Yes | The product is a Chrome side panel; the popup now opens it through `chrome.sidePanel.open`, and a SIDE_PANEL context with `sidepanel.html` appears in `chrome.runtime.getContexts` after a real button click |
 | `storage` | Yes | After a session, `chrome.storage.local` holds exactly one key, `teamos.session`, 361 bytes. Nothing else is stored |
-| `tabs` | Probably not | `chrome.tabs.query` still returns `url` because `<all_urls>` is granted. Removal candidate, not yet proven, because presence is what consumes it |
+| `tabs` | No | **Removed and retested.** `chrome.tabs.query` and `chrome.tabs.get` still return `url` and `title` because `<all_urls>` is granted. With `tabs` gone, presence still posted (`PATCH /member/user-1 200 OK`) and the popup still opened the panel |
 | `scripting` | No | No call to `chrome.scripting` or `executeScript` anywhere in `src`. **Removed**; the build loads without it |
 | `contextMenus` | Yes | Two menus are created on install and the click handler shares the page or the selection |
-| `notifications` | Yes | The context-menu share posts a notification on success |
+| `notifications` | Yes | The context-menu share posts a notification on success. Its icon was broken and is fixed: it pointed at `assets/icon.png`, which the build never emitted, so the notification could not show. It now loads the icon through a build-time asset import, and a check in the running extension confirms the icon URL returns 200 while the old path fails |
 | `<all_urls>` host | Yes, but wide | Presence reads any site and `captureVisibleTab` needs the host grant. A store reviewer will ask why every site |
 | `web_accessible_resources` for `sidepanel.html` | No | **Removed.** It existed only so a content script could inject the panel as an iframe. As written, any web page could embed the panel page |
 | Content script on `<all_urls>` | No | **Removed.** It ran in every tab, logged to every page's console, and injected a 400px iframe, for a button that now calls the side panel API directly |
 
-The shipped manifest is now `sidePanel`, `storage`, `tabs`, `contextMenus`, `notifications`,
-`host_permissions: <all_urls>`, and nothing else. No content script, no web accessible resources.
+The shipped manifest is now four permissions - `sidePanel`, `storage`, `contextMenus`,
+`notifications` - plus `host_permissions: <all_urls>`, and nothing else. No content script, no web
+accessible resources. It started the night with six permissions, a content script on every page and
+a web accessible panel page.
 
 ### The decision not taken, recorded so it is not lost
 

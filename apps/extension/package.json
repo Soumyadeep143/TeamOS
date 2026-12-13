@@ -7,7 +7,6 @@
   "manifest": {
     "permissions": [
       "storage",
-      "tabs",
       "contextMenus",
       "notifications",
       "sidePanel"

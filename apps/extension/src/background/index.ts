@@ -1,3 +1,4 @@
+import iconUrl from "url:../../assets/icon.png";
 import { setSession, shareContext, updateMemberPresence } from "@teamos/sdk";
 import { presenceActivity } from "../presence";
 import { createPresenceScheduler } from "../presence-scheduler";
@@ -137,7 +138,7 @@ chrome.contextMenus.onClicked.addListener(async (info: any, tab: any) => {
 
     chrome.notifications.create({
       type: "basic",
-      iconUrl: chrome.runtime.getURL("assets/icon.png"),
+      iconUrl,
       title: "TeamOS Shared!",
       message: `Successfully shared ${type === "highlight" ? "highlighted text" : "webpage"} to the team.`
     });
