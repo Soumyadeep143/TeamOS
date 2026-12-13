@@ -50,6 +50,28 @@ build. Vercel has not deployed them yet, because the account is at its daily dep
 live site still answers without them until the next build lands. Nothing in this table should be
 read as a claim about the live host until `DEPLOYMENT_REPORT.md` shows a deployment carrying it.
 
+## Row level security, and what an unauthenticated caller can reach
+
+Supabase's default privileges granted `anon` full insert, update, delete and select on
+every table in `public`. With the anon key shipping inside the extension bundle, one
+policy mistake would have exposed workspace data to a caller with no account at all.
+
+The migration now grants DML to `authenticated` only, revokes everything from `anon` on
+every table in `public`, and revokes it again on the default privileges so future
+tables stay closed. A later migration must not add an anon grant.
+
+`tests/test_rls_postgres.py` proves the layer order on a real Postgres: anon is refused
+on all four verbs for all seven tables by privilege, before any policy is consulted;
+a member of workspace A sees only A's rows; an insert into B is refused with "new row
+violates row-level security policy"; and with no identity set, nothing is visible.
+Reinstating the old USING clause on the INSERT policy makes that module fail with
+"only WITH CHECK expression allowed for INSERT", so the check has been seen to catch
+the defect it was written for.
+
+Not proven, and not claimed: anything that involves a real access token. Sign-in,
+token issuance, the backend verifying a Supabase token against the project's JWKS, and
+the extension end to end are still unexercised because there is no real user yet.
+
 ## Findings that remain open
 
 | Severity | Finding | Why it is still open |

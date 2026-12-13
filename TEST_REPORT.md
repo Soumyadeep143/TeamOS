@@ -278,6 +278,38 @@ source capture carries no light pixel (luminance over 90), which is what the whi
 | Current capture | PASS |
 | Control: the previous capture with the white gutter restored | FAIL, 3 problems, max edge luminance 255 |
 
+## Row level security: real Postgres
+
+`tests/test_rls.py` reads the migration and runs the chain on SQLite, which cannot
+prove a policy filters anything. `tests/test_rls_postgres.py` does, against a real
+Postgres server: the migration chain is applied with `alembic upgrade head` and then
+attacked from a role that is not the table owner, with `request.jwt.claims` set the way
+Supabase sets it.
+
+| Check | Result |
+| --- | --- |
+| `alembic upgrade head` on Postgres | applied, revision `0002_row_level_security` |
+| Tables with RLS enabled | 7 of 7 |
+| Policies per table | workspaces 3, memberships 3, members 2, tasks 1, contexts 1, notifications 1, attachments 1 = 12 |
+| INSERT policy shape | `memberships_insert_admin` has a WITH CHECK and no USING |
+| anon | refused at the privilege layer on SELECT, INSERT, UPDATE and DELETE for all seven tables |
+| authenticated | holds all four privileges on all seven tables |
+| Member of workspace A | sees only A's task, only A's workspace, only A's context, and only their own membership row |
+| Insert into workspace B | refused, "new row violates row-level security policy" |
+| No identity at all | sees zero tasks and zero workspaces |
+
+**No skip.** With `TEAMOS_TEST_DATABASE_URL` set the module uses that database; without
+it, it starts a real Postgres through the `pgserver` package in a temporary directory
+and stops it afterwards. If neither is available the test fails with an instruction
+rather than skipping, because a skipped security test reads as a passing one. The
+`test` extra now carries `psycopg[binary]` and `pgserver`.
+
+**Control.** Reinstating the old `using (...)` clause on the INSERT policy makes the
+module fail with `psycopg.errors.SyntaxError: only WITH CHECK expression allowed for
+INSERT`, which is the defect that had shipped.
+
+Backend suite: 77 passed, 0 skipped.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.

@@ -17,6 +17,7 @@ extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NO
 | Landing page | Vite + React + TS, eight sections, responsive at twelve viewports, 26 tests | PASS |
 | Landing page framework choice | Separate `landing/` package outside the pnpm workspace, so the extension build is untouched | PASS |
 
+| RLS migration | `0002_row_level_security` emitted a USING clause on the INSERT policy `memberships_insert_admin`, which Postgres rejects, taking the migration down. Fixed to WITH CHECK only, with grants to `authenticated` and a revoke of all privileges from `anon`. Applied and attacked on a real Postgres by `tests/test_rls_postgres.py` | PASS |
 ## 2. Backend
 
 | Item | Finding | Tag |
