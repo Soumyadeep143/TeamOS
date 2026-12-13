@@ -17,18 +17,30 @@ CLS 0, TBT 0ms), desktop 99 / 100 / 100 / 100 (LCP 0.8s, CLS 0).
 
 ## Waiting to deploy
 
-The account is at the Vercel Hobby cap of 100 deployments per rolling 24 hours, so pushes since
-`e5eeae8` have produced no deployment record. The next slot frees at 16:08 IST on 14 December 2026.
-Three changes are committed or staged and are **not** live:
+The Vercel cap is **account-wide**, not per project, and the reset field in the refusal
+reads as now plus 24 hours on every attempt, so it drifts forward and is not a useful
+clock. Measured on 14 December 2026 at 00:18 IST:
+
+- `GET /v6/deployments?limit=100` for the team returned 100 deployments spanning about 100
+  minutes, with langgraph 18, ai-news 17, prodintel 12, staysense 10, asteroid 8, ecovision
+  7 and the rest among them. TeamOS itself has 7 deployments in the last day.
+- So the counter is shared with the other nine projects, a slot frees and is consumed
+  continuously, and "last successful TeamOS deployment plus a fixed interval" predicts
+  nothing. The useful predictor is the newest successful deployment on the account plus
+  about fourteen minutes.
+- Two attempts at 00:18 and 00:19 IST both returned `payment_required`. No manual deploy
+  has landed since.
+
+Committed and not live, in the order they were made:
 
 | Change | Commit | Verified how |
 | --- | --- | --- |
 | Touch targets raised across all interactive elements | `abd6291` | Local build, twelve viewports, 0 elements under 24px |
-| Side panel: eight tabs fit without scrolling | this commit | Local Plasmo build at 430, 380 and 340px, strip overflow 0 |
-| Security headers and self-hosted fonts | this commit | Production build served through a local replay of the same headers |
-
-The live site keeps serving `e5eeae8` until then. No manual deploy was spent and no code was changed
-to force a build.
+| Strict CSP, self-hosted fonts, panel tab strip fits | `323ad5c` | Production build served with the same headers; 60 of 60 header bands identical |
+| Opaque sticky header plus the overlap check | `4d29660` | Control run fails on the old translucent rule |
+| Reshot gallery and the WebSocket dependency | `9bd18e5` | 11 captures from the current build; socket receives a real PAGE_SHARED frame |
+| Panel page background, hero framing check | `edd0ca0` | Control run fails on the previous capture |
+| "Try a new note" sample is actually new | `4139702` | Fails on the old text, passes on the new |
 
 ## Security headers
 

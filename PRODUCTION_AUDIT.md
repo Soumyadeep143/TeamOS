@@ -4,6 +4,26 @@ Audited 13 December 2026 against commit `7d74ae7` plus the landing page work in 
 Every claim below was checked by running the code, calling the routes, or loading the built
 extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NOT APPLICABLE**.
 
+## Audit refresh, 14 December 2026
+
+The body below was audited against `7d74ae7`. Since then the following changed, each with
+its own tests; read this section as the current state and the body as the original audit.
+
+| Item | State now | Tag |
+| --- | --- | --- |
+| Authentication | Supabase tokens verified against the project's published ES256 key; local HS256 for development; malformed tokens are 401, not 500 | PASS, real-account proof BLOCKED |
+| Algorithm choice | The project's published keys decide the algorithms, not the token header | PASS |
+| Workspace isolation | Membership required on every workspace route; non-membership is 403 with no id disclosure | PASS |
+| Member permissions | Owner, admin, member; self-or-role rule on presence and deletion | PASS |
+| Row level security | 12 policies over 7 tables, applied and attacked on a real Postgres, anon revoked at the privilege layer | PASS |
+| Persistence | Write-through to Postgres; the store loads from the database at startup; in-memory stays the test default | PASS, single instance only |
+| First sign-in | An account with no membership gets a workspace as owner | PASS |
+| Extension WebSocket | `uvicorn[standard]` dependency added; a real PAGE_SHARED frame arrives on the socket | PASS |
+| Cross-session sync | Two panels from the unpacked build: a share in one appeared in the other in about 270ms | PASS |
+| Offline and reconnect | Queue notice with a retry action; the queued share flushes after the backend returns | PASS |
+| Landing headers | CSP, HSTS, X-Frame-Options, Referrer-Policy, Permissions-Policy defined in `vercel.json` | IN REPO, NOT LIVE |
+| Live deployment | Site serves `e5eeae8`, older than the repository; the account-wide Vercel cap is exhausted | BLOCKED |
+
 ## 1. Frontend
 
 | Item | Finding | Tag |

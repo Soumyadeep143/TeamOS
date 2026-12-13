@@ -94,3 +94,16 @@ In memory today, but every entity carries what a Postgres schema would need:
 2. `apps/ai-engine` is imported in process, so a long research run blocks a worker thread.
 3. The panel's styling is inline objects with no shared design system.
 4. The landing page and the extension are separate builds of separate packages with no shared tokens.
+
+## Persistence and provisioning
+
+The API keeps its working set in memory and, when `TEAMOS_DATABASE_URL` names a Postgres
+database, writes every mutation through to it (`app/db/persistence.py`) and loads the whole
+workspace back at startup (`app/db/session.py` owns the engine). Reads still come from the
+in-memory copy, so the deployment assumes one API instance; multi-instance consistency
+would need reads to go to the database or a pub/sub layer, and that is recorded in
+ROADMAP.md rather than implied.
+
+A signed-in account with no membership is given a workspace of its own on first request
+(`app/core/auth.py`), through the same workspace service an explicit create uses. It is on
+by default in supabase mode, off in local mode, and settable with `TEAMOS_AUTO_PROVISION`.
