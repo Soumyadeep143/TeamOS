@@ -175,5 +175,13 @@ Two consequences worth writing down:
 - **The deployment list is not a health check.** The honest signal is the commit status on the pushed
   SHA: `GET /repos/Soumyadeep143/TeamOS/commits/main/status`.
 
-Until the limit clears or the plan changes, the live landing serves `e5eeae8`
-(`assets/index-jEVMdbsv.js`) and nothing pushed tonight is visible to anyone.
+The status text is "Deployment rate limited - retry in 24 hours". That text is generic: slots do free
+before then, and builds landed on other projects in this account within the same hours. So a real
+commit is pushed normally rather than held back, because a refused push creates no build and costs
+nothing; empty commits are not manufactured to fish for slots, and the same commit is not re-pushed.
+
+Until a build lands, the live landing serves `e5eeae8` (`assets/index-jEVMdbsv.js`) and nothing
+pushed tonight is visible to anyone.
+
+Operational lesson, one line: **the deployment list is not a health check; the commit status on the
+pushed SHA is.**
