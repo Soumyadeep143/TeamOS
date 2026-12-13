@@ -204,15 +204,11 @@ export default function DemoWorkspace() {
                 <fieldset key={task.id} style={{ border: "1px solid var(--line)", borderRadius: "9px", padding: "0.5rem 0.6rem", margin: 0 }}>
                   <legend style={{ fontSize: "0.72rem", color: "var(--muted)", padding: "0 0.25rem" }}>{task.title}</legend>
                   {task.checklist.map((item, index) => (
-                    <label
-                      key={item.title}
-                      style={{ display: "flex", gap: "0.45rem", alignItems: "center", fontSize: "0.74rem", color: "var(--muted)", padding: "0.12rem 0" }}
-                    >
+                    <label key={item.title} className="check-row">
                       <input
                         type="checkbox"
                         checked={item.completed}
                         onChange={() => toggleChecklist(task.id, index)}
-                        style={{ accentColor: "#38bdf8", width: "14px", height: "14px" }}
                       />
                       <span style={{ textDecoration: item.completed ? "line-through" : "none" }}>{item.title}</span>
                     </label>

@@ -545,9 +545,20 @@ p code, li code { overflow-wrap: anywhere; word-break: break-word; }
 .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.6s var(--ease), transform 0.6s var(--ease); }
 .reveal[data-shown="true"] { opacity: 1; transform: none; }
 
+/* Every interactive element clears the 24px WCAG 2.5.8 floor, and controls aim
+   at 44px. Text links get vertical padding rather than bigger type. */
+.brand { min-height: 44px; align-items: center; }
+.nav__links a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 0.35rem; }
+.nav__toggle { width: 44px; height: 44px; }
+.nav__mobile a { display: flex; align-items: center; min-height: 44px; }
+.footer ul a { display: inline-flex; align-items: center; min-height: 44px; padding-block: 0.2rem; }
+.feed__title a { display: inline-flex; align-items: center; min-height: 44px; }
+.member { min-height: 44px; }
+.check-row { display: flex; align-items: center; gap: 0.55rem; min-height: 44px; font-size: 0.78rem; color: var(--muted); }
+.check-row input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: #38bdf8; }
+
 @media (max-width: 700px) {
   .btn--sm { min-height: 44px; }
-  .member { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
