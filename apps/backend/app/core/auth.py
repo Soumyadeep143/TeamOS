@@ -7,18 +7,50 @@ route in this service that reads workspace data without it.
 """
 from __future__ import annotations
 
+import logging
+import os
 from dataclasses import dataclass
 from typing import Optional
 
 from fastapi import Depends, Header, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.security import Principal, TokenError, verify_token
+from app.core.security import Principal, TokenError, auth_mode, verify_token
 from app.core.store import db
 
+logger = logging.getLogger("teamos.auth")
 bearer_scheme = HTTPBearer(auto_error=False)
 
 ROLE_RANK = {"member": 1, "admin": 2, "owner": 3}
+
+
+def auto_provision_enabled() -> bool:
+    """Whether a first sign-in with no membership creates a workspace.
+
+    On by default in supabase mode, where an account can legitimately exist before
+    anyone has invited it, and off in local mode, where the demo seed is the point
+    and a fresh user id is a test fixture rather than a new person. An operator can
+    turn it off in either mode with TEAMOS_AUTO_PROVISION=0.
+    """
+    setting = os.getenv("TEAMOS_AUTO_PROVISION", "").strip().lower()
+    if setting in ("0", "false", "no"):
+        return False
+    if setting in ("1", "true", "yes"):
+        return True
+    return auth_mode() == "supabase"
+
+
+def provision_workspace(principal: Principal) -> str:
+    """Give a signed-in account with no membership a workspace of its own."""
+    from app.schemas.workspace import WorkspaceCreate
+    from app.services.workspace_service import WorkspaceService
+
+    created = WorkspaceService().create_workspace(
+        WorkspaceCreate(name="Personal workspace", description="Created on first sign-in"),
+        principal.user_id,
+    )
+    logger.info("Provisioned workspace %s on first sign-in", created["workspace_id"])
+    return created["workspace_id"]
 
 
 @dataclass
@@ -69,6 +101,8 @@ def get_workspace(
         return WorkspaceContext(workspace_id=requested, principal=principal, role=role)
 
     available = db.workspaces_for(principal.user_id)
+    if not available and auto_provision_enabled():
+        available = [provision_workspace(principal)]
     if not available:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

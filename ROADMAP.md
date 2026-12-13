@@ -27,8 +27,9 @@ Still to do before P0-1 can be called VERIFIED:
 - Reads still come from the in-memory copy loaded at startup, so the API assumes one
   instance. Multi-instance consistency needs reads to go to the database or a pub/sub
   layer; that is P1 and is not claimed.
-- A first sign-in with no membership must provision a workspace, or the account resolves
-  to nothing. That is the next change and needs no database to write.
+- ~~A first sign-in with no membership must provision a workspace.~~ Done: `app/core/auth.py`
+  provisions one, on by default in supabase mode and off in local mode, with
+  `TEAMOS_AUTO_PROVISION` to override either way. Tested in `tests/test_provisioning.py`.
 - Sign-in, token acceptance and workspace resolution need a real account, which the
   harness in `tests/test_live_auth.py` covers the moment credentials exist.
 

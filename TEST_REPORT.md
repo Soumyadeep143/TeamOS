@@ -448,6 +448,23 @@ in the output with the missing variables.
 **Not claimed:** reads still come from the in-memory copy, so this is correct for one API
 instance and not for several. That is recorded in ROADMAP.md with the next step.
 
+## First sign-in provisioning
+
+A Supabase account can exist before anyone invites it. Without provisioning it
+authenticates and then resolves to no workspace, which is the gap that made "reliable
+authentication" unprovable. `app/core/auth.py` now creates a workspace, with the account
+as owner, when a signed-in caller has no membership.
+
+Default and switch, both tested: on in supabase mode, off in local mode where the demo
+seed is the point, and either way settable with `TEAMOS_AUTO_PROVISION=0|1`.
+
+`tests/test_provisioning.py` (6 tests): a first sign-in gets a workspace and an owner
+membership plus a member row; the same account does not get a second one; provisioning can
+be turned off, which returns the existing 403; local mode does not provision by default;
+supabase mode does; and an existing member is never re-provisioned.
+
+Backend suite: 104 passed, 6 skipped.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
