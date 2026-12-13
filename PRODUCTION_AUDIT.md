@@ -1,0 +1,105 @@
+# TeamOS production audit
+
+Audited 13 December 2026 against commit `7d74ae7` plus the landing page work in this branch.
+Every claim below was checked by running the code, calling the routes, or loading the built
+extension in a browser. Tags: **PASS**, **FAIL**, **MISSING**, **BLOCKED**, **NOT APPLICABLE**.
+
+## 1. Frontend
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| Extension framework | Plasmo 0.90.5, Manifest V3, React 19, TypeScript. `plasmo build` produces `build/chrome-mv3-prod` | PASS |
+| Panel structure | One shell (`sidepanel.tsx`) with eight tab components under `sidepanel/`. Tab switching verified in a browser | PASS |
+| Styling system | Inline style objects duplicated across components. No tokens, no shared primitives, no dark/light handling | FAIL |
+| Panel navigation at 430px | Eight tabs at `minWidth: 56px` need horizontal scrolling; the Timeline tab is off-screen until the strip is scrolled | FAIL |
+| Popup | Renders, and its one action posts `TOGGLE_SIDEBAR` to the active tab, falling back to opening the dashboard URL | PASS |
+| Landing page | Vite + React + TS, eight sections, responsive at twelve viewports, 26 tests | PASS |
+| Landing page framework choice | Separate `landing/` package outside the pnpm workspace, so the extension build is untouched | PASS |
+
+## 2. Backend
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| Framework | FastAPI 0.162 with Pydantic v2 schemas | PASS |
+| Routes | 17 routes across workspace, member, context, task, progress, notification, timeline, AI, knowledge graph, browser status, health | PASS |
+| Request validation | Pydantic models reject empty titles and bad status enums; verified with real requests | PASS |
+| WebSocket | `manager.broadcast_all` fans events out to connected clients; panel re-fetches on event | PASS |
+| Browser service | `/browser/status` returns the literal string `browser service placeholder` | MISSING |
+| CORS | `allow_origins=["*"]` with credentials enabled, no origin allowlist | FAIL |
+| Error handling | Services raise `HTTPException` with status codes; AI run failures broadcast `AI_FAILED` | PASS |
+
+## 3. Database and persistence
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| Data store | `app/core/store.py` is an in-process `MemoryStore`. Restarting the service erases the workspace | FAIL |
+| Postgres / Redis | Defined in `infra/docker/docker-compose.yml` and in the architecture notes, not used by the running service | MISSING |
+| Migrations | None. No schema, no migration tooling | MISSING |
+| Seeding | `_init_demo_data()` seeds one workspace, two members, one task and one context on import | PASS |
+
+## 4. External integrations
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| AI engine | `apps/ai-engine` (Planner, BrowserAgent, Summarizer) imported in process by `ai_engine_client`. Needs a model key | BLOCKED |
+| HydraDB | `hydra_service` implements cosine similarity over word counts and a dict graph. The real client is not wired | MISSING |
+| Gemini / OpenAI | Referenced in `.env.example`; not called anywhere in the running backend | NOT APPLICABLE until the engine is configured |
+
+## 5. Auth and authorisation
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| User identity | Hardcoded `user-1` on every write path (`share_context`, `updateMemberPresence`) | MISSING |
+| Session / token | No auth on REST or WebSocket routes | MISSING |
+| Workspace membership | `members` is a list of strings, never checked before a write | MISSING |
+
+## 6. Configuration
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| Env template | `.env.example` documents DB, Redis, HydraDB and model keys | PASS |
+| API base URL | `packages/config` reads `process.env.API_BASE_URL`, defaulting to `http://localhost:8000` at build time | PASS |
+| Secrets in repo | None found in tracked files | PASS |
+
+## 7. Background jobs
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| Presence tracking | Event-driven in the extension: `tabs.onActivated` and `tabs.onUpdated`, debounced three seconds | PASS |
+| Scheduled jobs | None, and none required by the current product surface | NOT APPLICABLE |
+
+## 8. Deployment
+
+| Item | Finding | Tag |
+| --- | --- | --- |
+| Extension distribution | Not published. No Chrome Web Store listing, no release artefact. Install is unpacked from a local build | BLOCKED |
+| Landing page | Vercel project `teamos-landing`, root `landing`, push to `main` deploys itself | PASS |
+| Backend hosting | No deployed backend. The extension expects `localhost:8000` | MISSING |
+| CI | `infra/github-actions/ci.yml` exists; no status badge or run evidence recorded in the repo | MISSING |
+
+## 9. Tests and coverage
+
+| Suite | Result | Tag |
+| --- | --- | --- |
+| Backend `pytest` | 12 passed in 0.32s (health, workspace create/join/read, members, context share/feed/search, tasks, progress, timeline, notifications, duplicate detection) | PASS |
+| Landing `vitest` | 26 passed across similarity, progress, feed operations and screenshot assets | PASS |
+| Extension unit tests | None. `apps/extension` has no test runner configured | MISSING |
+| Extension browser test | 13 of 13 checks passed in Chromium 131 with the extension loaded unpacked. See `TEST_REPORT.md` | PASS |
+
+## 10. Current responsive faults
+
+| Surface | Finding | Tag |
+| --- | --- | --- |
+| Landing page | No horizontal overflow at any of the twelve viewports after the fixes in this pass (320 through 1920) | PASS |
+| Landing page touch targets | Compact buttons were 38px tall; raised to 44px below 700px | FAIL, fixed |
+| Side panel at 430px | Nav strip overflows horizontally by design (`overflowX: auto`), the eighth tab is hidden until scrolled | FAIL, documented |
+| Side panel below 430px | Not a supported width: Chrome side panels are resizable but the layout assumes roughly 400px or more | NOT APPLICABLE |
+
+## What would move this project to VERIFIED
+
+1. Persist to Postgres with migrations, and prove a restart keeps the workspace.
+2. Add authentication and stop hardcoding `user-1`.
+3. Wire a real vector store behind `hydra_service`, or label the feature as lexical matching in the panel.
+4. Fix the side panel navigation so eight tabs fit without scrolling.
+5. Configure the AI engine key and prove one real research run end to end.
+6. Publish the extension, or publish a release zip with install steps.

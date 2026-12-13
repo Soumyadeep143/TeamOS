@@ -1,0 +1,42 @@
+# TeamOS API inventory
+
+Traced on 13 December 2026 by calling every route on a running `uvicorn app.main:app` and by
+checking which SDK function each panel component calls. A route that exists but is never called
+by the UI is marked as such, and a UI control with no route behind it is marked as such too.
+
+| Feature | Endpoint | Backend implementation | Frontend integration | Status |
+| --- | --- | --- | --- | --- |
+| Health | `GET /` | `app/main.py`, returns status and version | none (used by checks) | PASS |
+| Create workspace | `POST /workspace/create` | `workspace_service` | `createWorkspace` in SDK, no panel control | PASS, unused by UI |
+| Join workspace | `POST /workspace/join` | `workspace_service` | `joinWorkspace` in SDK, no panel control | PASS, unused by UI |
+| Read workspace | `GET /workspace/{id}` | `workspace_service` | `getWorkspace` in `Dashboard.tsx` | PASS |
+| Workspace members | `GET /workspace/{id}/members` | `workspace_service` | `getWorkspaceMembers` in SDK, panel uses `/member/` instead | PASS, unused by UI |
+| List members and presence | `GET /member/` | `members` router over `MemoryStore` | `listMembers` in `Dashboard.tsx`, `Team.tsx` | PASS |
+| Update presence | `PATCH /member/{id}` | members router, validates status enum | `updateMemberPresence` from the background worker | PASS |
+| Share context | `POST /context/share` | `context_service.share_context` plus duplicate pre-check | `shareContext` in `Feed.tsx` and the context menu handler | PASS |
+| Context feed | `GET /context/feed` | `context_service` | `getContextFeed` in `Dashboard.tsx`, `Feed.tsx` | PASS |
+| Search context | `GET /context/search` | `context_service` | `searchContext` in `Search.tsx` | PASS |
+| Duplicate detection | inside `POST /context/share` | `duplicate_service` then `hydra_service.find_similar` at 0.8 | surfaced as a `DUPLICATE_FOUND` socket event and a notification | PASS, non-blocking by design |
+| List tasks | `GET /task/` | `task_service` | `listTasks` in `Tasks.tsx` | PASS |
+| Create task | `POST /task/` | `task_service`, recomputes progress | `createTask` in `Tasks.tsx` | PASS |
+| Update task | `PATCH /task/{id}` | `task_service` | `updateTask` in `Tasks.tsx` | PASS |
+| Progress summary | `GET /progress/` | `progress_service`, checklist roll-up | `getProgress` in `Dashboard.tsx`, `Tasks.tsx` | PASS |
+| Timeline | `GET /timeline/` | `timeline_service` | `getTimeline` in `Timeline.tsx` | PASS |
+| Notifications | `GET /notification/` | `notification_service` | `listNotifications` in SDK | PASS, no panel tab |
+| Mark notification read | `POST /notification/{id}/read` | `notification_service` | `markNotificationRead` in SDK | PASS, no panel control |
+| Knowledge graph | `POST /ai/knowledge-graph` | `graph_service` over `hydra_service` graph | `getKnowledgeGraph` in `Knowledge.tsx` | PASS |
+| AI research run | `POST /ai/run` | `ai_engine_client` to `apps/ai-engine` | `runAI` in `AI.tsx` | BLOCKED without a model key |
+| Browser status | `GET /browser/status` | `browser_service`, returns a placeholder string | not called by the panel | MISSING |
+| Live events | `WS /ws/{client_id}` | `manager.broadcast_all` | `useWorkspaceSocket` hook | PASS |
+
+## Per-feature checks
+
+| Check | Result |
+| --- | --- |
+| Request validation | Empty titles and invalid status values return 422 from Pydantic |
+| Response schema | Every route returns a typed Pydantic model; the SDK types mirror them in `packages/types` |
+| Loading states | Dashboard and Feed show a loading line while the first fetch is in flight |
+| Empty states | Feed shows "No shared knowledge yet"; the landing demo has its own empty state |
+| Error states | Fetch failures log to the console and leave the previous data on screen. No user-facing error surface | 
+| Timeouts | `fetch` has no timeout or abort. A hung backend leaves the panel waiting |
+| Retries | None. The socket reconnects, REST calls do not |

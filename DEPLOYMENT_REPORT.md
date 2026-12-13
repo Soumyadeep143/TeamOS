@@ -1,0 +1,72 @@
+# Deployment report
+
+## Live
+
+| Surface | URL | Host | Status |
+| --- | --- | --- | --- |
+| Landing page | https://teamos-landing.vercel.app | Vercel, project `teamos-landing` | Live, public, HTTP 200 |
+| Repository | https://github.com/Soumyadeep143/TeamOS | GitHub | Public |
+| Backend API | none deployed | | The extension targets `localhost:8000` |
+| Extension | none published | | Unpacked install only |
+
+## Vercel configuration
+
+- Project id `prj_kY3eeLSwkVirlJ9QVJBZuEo6LckB`, team `soumyadeep143s-projects`.
+- Linked repository `Soumyadeep143/TeamOS`, root directory `landing`, framework preset Vite.
+- Build `npm run build`, output `dist`. No environment variables.
+- Production aliases: `teamos-landing.vercel.app` and the team-scoped alias.
+
+## Push to deploy, verified
+
+Deployment history on the project, all triggered by a push to `main`, no manual deploy:
+
+| Commit | Message | Result |
+| --- | --- | --- |
+| `11764a1` | Add TeamOS landing page with real extension screenshots and a workspace demo | READY |
+| `b9561e0` | Use a colon in the page title instead of a dash | READY |
+| `523ac53` | Fix heading order and image aspect ratio, load fonts without blocking first paint | READY |
+| `7d74ae7` | Serve a 64px favicon instead of the 576KB extension icon | READY |
+
+Each push appeared in the Vercel deployment list within seconds with the commit sha as its source,
+built, and moved to READY without any API call from this side.
+
+Deployment URLs other than the production alias return 302 to the Vercel login. That is the
+project's deployment protection, not a broken build: the production alias serves the page.
+
+## Reproduce the deploy
+
+```bash
+git clone https://github.com/Soumyadeep143/TeamOS.git
+cd TeamOS/landing
+npm ci
+npm test
+npm run build
+npm run preview   # http://localhost:4173
+```
+
+Create the Vercel project once:
+
+```bash
+curl -s -X POST "https://api.vercel.com/v11/projects?teamId=$TEAM" \
+  -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"teamos-landing","framework":"vite","rootDirectory":"landing",
+       "gitRepository":{"type":"github","repo":"Soumyadeep143/TeamOS"}}'
+```
+
+After that, a push to `main` is the whole deploy.
+
+## What is not deployed, and why
+
+- **The extension.** There is no Chrome Web Store listing and no signed release. Installing means
+  building it and loading `apps/extension/build/chrome-mv3-prod` unpacked. The landing page states
+  this in the Install section and in the status band.
+- **The backend.** It runs on `localhost:8000` for the screenshots and for the browser tests. It
+  has no auth and an in-memory store, so putting it on a public host would publish an open API with
+  no persistence. That is a decision for the owner, not a deploy step to take quietly.
+
+## Screenshots shipped with the site
+
+Captured from the built extension running against the local backend: `01-popup`, `02-dashboard`,
+`03-team`, `04-feed`, `05-tasks`, `06-ai`, `07-knowledge`, `08-search`, `09-timeline`,
+`10-search-query`, `11-feed-after-share`. The backend was seeded through its own REST API before
+capture, and `11-feed-after-share` is the result of a share typed into the panel during the run.
