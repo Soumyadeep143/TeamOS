@@ -371,6 +371,20 @@ built extension could never carry a Supabase project, and sign-in would always r
 the project URL and the key, and before the change it contained neither.
 `apps/extension/tests/config.test.ts` pins the names and the precedence.
 
+### The harness for the day an account exists
+
+`apps/backend/tests/test_live_auth.py` is written and skipped, with the skip reason
+naming the missing variables. Given a real account it answers, in one run: whether
+Supabase issues a token (and a refresh token), whether our backend accepts it, whether
+the token resolves to a workspace, whether a workspace-scoped read succeeds, whether a
+tampered token is refused with 401, and whether a workspace the account does not belong
+to is refused with 403 without disclosing that it exists. A write is behind
+`TEAMOS_LIVE_WRITE=1` so that a proof which writes is a deliberate act. The password is
+read from the environment and never printed or stored.
+
+Until then this module contributes nothing but a clear statement of the gap, which is
+the point: P0-1 and P0-2 are BLOCKED on a real user, not on anything else.
+
 ### Still unproven
 
 No test here proves that Supabase issues a token our verifier accepts, because that
