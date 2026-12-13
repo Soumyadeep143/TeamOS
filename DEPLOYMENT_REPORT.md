@@ -155,3 +155,25 @@ forgeable tokens:
 
 With `TEAMOS_ENV` unset the service behaves exactly as before, which is what keeps a local clone and
 the test suite working.
+
+## Why a push does not deploy, established 14 December 2026, 20:38Z
+
+Thirteen pushes to `main` produced no deployment record. The cause is not the git link and not the
+webhook: GitHub records a commit status on every pushed commit from the `Vercel` context with state
+`failure`, and its target URL is
+
+    https://vercel.com/soumyadeep143s-projects?upgradeToPro=build-rate-limit
+
+So the push reaches Vercel, Vercel declines to build because the account has hit its build rate
+limit, and reports the refusal back to GitHub. A refused build creates no deployment, which is why
+the deployment list looked empty rather than failed.
+
+Two consequences worth writing down:
+
+- **A push is gated by that limit**, not only an API or CLI deploy. The earlier assumption that a push
+  bypasses it is contradicted by the status object above.
+- **The deployment list is not a health check.** The honest signal is the commit status on the pushed
+  SHA: `GET /repos/Soumyadeep143/TeamOS/commits/main/status`.
+
+Until the limit clears or the plan changes, the live landing serves `e5eeae8`
+(`assets/index-jEVMdbsv.js`) and nothing pushed tonight is visible to anyone.
