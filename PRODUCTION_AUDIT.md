@@ -102,6 +102,7 @@ Updated 13 December 2026: authentication and workspace isolation were implemente
 | --- | --- | --- |
 | Landing page | No horizontal overflow at any of the twelve viewports after the fixes in this pass (320 through 1920) | PASS |
 | Landing page touch targets | Compact buttons were 38px tall; raised to 44px below 700px | FAIL, fixed |
+| Sticky header over content | Was FAIL: a translucent sticky header let body text ghost through the bar. Now an opaque base colour plus a copy of the page gradients, a bottom border and shadow, with `scroll-margin-top` on sections | PASS (local build) |
 | Side panel at 430px | Nav strip no longer overflows: `overflowX: auto` removed, all eight tabs fit at 430, 380 and 340px | PASS (local build) |
 | Side panel below 430px | Eight tabs still fit at 340px with 9px labels; below 340px is untested | NOT APPLICABLE below 340px |
 

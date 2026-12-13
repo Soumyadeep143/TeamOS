@@ -147,12 +147,26 @@ p { margin: 0 0 1rem; color: var(--muted); }
   position: sticky;
   top: 0;
   z-index: 100;
-  backdrop-filter: blur(14px);
-  background: rgba(6, 11, 24, 0.72);
+  /* Opaque on purpose: a translucent sticky header lets body text ghost through
+     the bar as it scrolls beneath, which reads as a rendering fault. The two
+     viewport-fixed gradients are a copy of the page backdrop, so the bar still
+     blends with the page instead of sitting on it as a flat band. */
+  background-color: var(--ink-900);
+  background-image:
+    radial-gradient(900px 520px at 12% -8%, rgba(56, 189, 248, 0.16), transparent 62%),
+    radial-gradient(760px 480px at 92% 4%, rgba(167, 139, 250, 0.13), transparent 60%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   border-bottom: 1px solid transparent;
-  transition: border-color 0.25s var(--ease), background 0.25s var(--ease);
+  transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
 }
-.nav[data-scrolled="true"] { border-bottom-color: var(--line); background: rgba(6, 11, 24, 0.9); }
+.nav[data-scrolled="true"] {
+  border-bottom-color: var(--line);
+  box-shadow: 0 10px 30px rgba(2, 6, 16, 0.55);
+}
+
+/* Anchor jumps land below the sticky header instead of under it. */
+section[id] { scroll-margin-top: 88px; }
 .nav__inner {
   display: flex;
   align-items: center;

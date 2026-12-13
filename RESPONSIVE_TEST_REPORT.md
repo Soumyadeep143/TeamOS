@@ -47,6 +47,12 @@ Screenshots from this run: `vp-320x568.png`, `vp-430x932.png`, `vp-768x1024.png`
 5. **Heading order.** Footer headings were `h4` after `h2`, which failed `heading-order`. They are
    `h3` now, and accessibility scores 100.
 
+6. **Sticky header over body text.** The header was translucent, so text scrolled through it as a
+   ghost. It now paints an opaque base colour with a copy of the page gradients and a border, and
+   sections carry `scroll-margin-top`. Verified by `landing/scripts/check-overlap.mjs`: the header
+   band is pixel-identical at twelve scroll offsets in five viewports, and the same script fails on
+   a build with the old translucent rule, which is the control for the check.
+
 ## Extension side panel
 
 The side panel is a Chrome side panel, not a page, so it was captured at 430x880, which is a wide

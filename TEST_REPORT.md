@@ -208,6 +208,41 @@ The production build was served by a local server replaying the exact headers fr
 Before self-hosting the fonts the same build scored 87 with LCP 3.2s, because the font stylesheet was
 a render-blocking third-party request.
 
+## Sticky header: overlap check
+
+A defect found in review, not by any earlier test: the sticky header was translucent
+(`rgba(6, 11, 24, 0.72)` plus `backdrop-filter: blur(14px)`), so body text scrolled through it as a
+ghost instead of passing cleanly beneath. Every overflow and touch-target test passed while it was
+there, because nothing was wider than the viewport and nothing was under 24px; the text was simply
+painted under a see-through bar.
+
+**Fix.** The header now paints an opaque base colour with a copy of the page's two viewport-fixed
+radial gradients, so it still blends with the page instead of sitting on it as a flat band, and
+content is cut cleanly at its bottom border. Sections also carry `scroll-margin-top: 88px`, so an
+anchor jump lands below the bar (measured gap 23 to 24px at 390 and 1366).
+
+**The class-level check** is `landing/scripts/check-overlap.mjs`. It renders the built page, then at
+twelve scroll offsets in five viewports (360x800, 390x844, 768x1024, 1366x768, 1920x1080) screenshots
+the header box itself and compares the bands. An opaque header produces a pixel-identical band at
+every offset; a translucent one does not.
+
+| Run | Result |
+| --- | --- |
+| Current build | PASS, 60 bands, all identical, header `rgb(6, 11, 24)` with alpha 1, `backdrop-filter: none` |
+| Control: same build with the old translucent rule injected | FAIL, 10 problems (alpha 0.72 and changing bands), which is what shows the check catches the defect |
+
+Run it with a Playwright build:
+
+```bash
+cd landing && npm run build
+npx vite preview --port 4173 &
+PLAYWRIGHT=<path>/playwright-core CHROME_PATH=<path>/chrome node scripts/check-overlap.mjs http://127.0.0.1:4173/
+```
+
+`landing/tests/nav-opacity.test.ts` adds four unit assertions on the stylesheet so the source cannot
+drift back to a see-through header: an opaque `background-color`, no `backdrop-filter`, a border or
+shadow on the scrolled state, and `scroll-margin-top` on sections. The landing suite is 30 tests.
+
 ## What is not tested
 
 - No unit tests for the extension components; there is no runner configured in `apps/extension`.
