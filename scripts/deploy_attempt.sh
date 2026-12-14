@@ -50,7 +50,9 @@ else
   echo "mode=api target=$TARGET_SHA"
   POSTED=$(curl -s -X POST "https://api.vercel.com/v13/deployments?teamId=$TEAM" \
     -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-    -d "{\"name\":\"$NAME\",\"project\":\"$PROJECT\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"repoId\":$REPO_ID,\"ref\":\"main\",\"sha\":\"$TARGET_SHA\"}}")
+    -d "{\"name\":\"$NAME\",\"project\":\"$PROJECT\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"repoId\":$REPO_ID,\"ref\":\"main\",\"sha\":\"$TARGET_SHA\"}}" \
+    -w '\nHTTP %{http_code}')
+  echo "post returned: $(printf '%s' "$POSTED" | tail -1)"
   echo "$POSTED" | jq -c '{uid, state, error: .error.message, code: .error.code}'
   # A refusal is the answer and it arrives immediately; waiting for a build that was
   # never created only holds the call open.
