@@ -25,6 +25,11 @@ def list_tasks(context: WorkspaceContext = Depends(get_workspace)):
 @router.post("/", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
 async def create_task(task_in: TaskCreate, context: WorkspaceContext = Depends(get_workspace)):
     task = task_service.create_task(task_in, context.workspace_id)
+    from app.services import webhook_service
+
+    webhook_service.dispatch(
+        context.workspace_id, "task.created", {"task_id": task["task_id"], "title": task["title"], "by": context.user_id}
+    )
     await manager.broadcast_all(context.workspace_id, "TASK_CREATED", task)
     await manager.broadcast_all(
         context.workspace_id, "PROGRESS_UPDATED", progress_service.get_progress_summary(context.workspace_id)
@@ -40,6 +45,11 @@ async def update_task(task_id: str, task_in: TaskUpdate, context: WorkspaceConte
 
     await manager.broadcast_all(context.workspace_id, "TASK_UPDATED", updated_task)
     if updated_task["status"] == "completed":
+        from app.services import webhook_service
+
+        webhook_service.dispatch(
+            context.workspace_id, "task.completed", {"task_id": updated_task["task_id"], "title": updated_task["title"]}
+        )
         await manager.broadcast_all(context.workspace_id, "TASK_COMPLETED", updated_task)
     await manager.broadcast_all(
         context.workspace_id, "PROGRESS_UPDATED", progress_service.get_progress_summary(context.workspace_id)
@@ -66,6 +76,13 @@ async def add_task_comment(
         )
     except comment_service.CommentError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    from app.services import webhook_service
+
+    webhook_service.dispatch(
+        context.workspace_id,
+        "comment.created",
+        {"task_id": task_id, "comment_id": comment["comment_id"], "by": context.user_id},
+    )
     await manager.broadcast_all(
         context.workspace_id, "COMMENT_CREATED", {"task_id": task_id, "comment": comment}
     )

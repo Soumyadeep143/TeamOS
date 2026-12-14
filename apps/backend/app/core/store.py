@@ -35,6 +35,8 @@ class MemoryStore:
         self.saved: Dict[str, Dict[str, Any]] = {}
         # key_id -> api key record. Only the hash of the secret is ever stored.
         self.api_keys: Dict[str, Dict[str, Any]] = {}
+        self.webhook_endpoints: Dict[str, Dict[str, Any]] = {}
+        self.webhook_deliveries: Dict[str, Dict[str, Any]] = {}
         self._init_demo_data()
 
     # ---- membership helpers -------------------------------------------------

@@ -51,5 +51,7 @@ def reset_store():
     db.comments.clear()
     db.saved.clear()
     db.api_keys.clear()
+    db.webhook_endpoints.clear()
+    db.webhook_deliveries.clear()
     db._init_demo_data()
     yield

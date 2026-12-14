@@ -55,6 +55,9 @@ def join_workspace(workspace_join: WorkspaceJoin, principal: Principal = Depends
         logger.info("Invitation refused for %s: %s", principal.user_id, error)
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
 
+    from app.services import webhook_service
+
+    webhook_service.dispatch(ws["workspace_id"], "invite.accepted", {"user_id": principal.user_id})
     audit_log.record(
         "membership.joined",
         workspace_id=ws["workspace_id"],
@@ -176,5 +179,8 @@ async def update_workspace(
         target=workspace_id,
         fields=sorted(changes),
     )
+    from app.services import webhook_service
+
+    webhook_service.dispatch(workspace_id, "workspace.updated", {"fields": sorted(changes), "by": principal.user_id})
     await manager.broadcast_all(workspace_id, "WORKSPACE_UPDATED", workspace)
     return workspace

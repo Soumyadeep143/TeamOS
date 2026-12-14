@@ -168,6 +168,58 @@ def delete_comment(comment_id: str) -> None:
             session.delete(row)
 
 
+def save_webhook_endpoint(endpoint: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    from app.db.models import WebhookEndpoint
+
+    with session_scope() as session:
+        row = session.get(WebhookEndpoint, endpoint["endpoint_id"])
+        if row is None:
+            row = WebhookEndpoint(endpoint_id=endpoint["endpoint_id"], workspace_id=endpoint["workspace_id"])
+            session.add(row)
+        row.url = endpoint["url"]
+        row.events = endpoint["events"]
+        row.secret = endpoint["secret"]
+        row.active = bool(endpoint.get("active", True))
+        row.created_by = endpoint["created_by"]
+        row.created_at = _as_datetime(endpoint.get("created_at"))
+
+
+def save_webhook_delivery(delivery: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    from app.db.models import WebhookDelivery
+
+    with session_scope() as session:
+        row = session.get(WebhookDelivery, delivery["delivery_id"])
+        if row is None:
+            row = WebhookDelivery(
+                delivery_id=delivery["delivery_id"],
+                endpoint_id=delivery["endpoint_id"],
+                workspace_id=delivery["workspace_id"],
+            )
+            session.add(row)
+        row.event = delivery["event"]
+        row.payload = delivery["payload"]
+        row.status = delivery["status"]
+        row.attempts = delivery["attempts"]
+        row.last_error = delivery.get("last_error")
+        row.created_at = _as_datetime(delivery.get("created_at"))
+        row.delivered_at = _as_datetime(delivery.get("delivered_at")) if delivery.get("delivered_at") else None
+
+
+def delete_webhook_endpoint(endpoint_id: str) -> None:
+    if not enabled():
+        return
+    from app.db.models import WebhookEndpoint
+
+    with session_scope() as session:
+        row = session.get(WebhookEndpoint, endpoint_id)
+        if row is not None:
+            session.delete(row)
+
+
 def save_api_key(record: Dict[str, Any]) -> None:
     if not enabled():
         return

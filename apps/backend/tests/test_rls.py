@@ -50,8 +50,11 @@ def test_every_workspace_table_is_covered():
     reads them all rather than the first one. A new table with no policies still fails.
     """
     covered = set()
-    # Four-digit revisions, not a "000" prefix: 0010 is a migration too.
-    for path in sorted(VERSIONS_DIR.glob("[0-9][0-9][0-9][0-9]_*.py")):
+    # Every migration file, whatever it is called. A filename prefix once let 0010 opt out
+    # of this check silently, so the rule is now "all of them" rather than a pattern.
+    for path in sorted(
+        p for p in VERSIONS_DIR.glob("*.py") if p.name != "__init__.py" and not p.name.startswith("_")
+    ):
         module = load_module(path)
         covered |= set(getattr(module, "WORKSPACE_TABLES", ()))
     expected = set(Base.metadata.tables) - {"alembic_version"}
@@ -116,6 +119,6 @@ def test_the_chain_applies_on_a_temporary_database(monkeypatch, tmp_path):
         version = connection.execute(text("select version_num from alembic_version")).scalar_one()
     # The head moves as migrations are added; what this test is about is that the chain
     # applies on a fresh database and the tables are there.
-    assert version == "0010_api_keys_rls"
+    assert version == "0012_webhooks_rls"
     assert "attachments" in inspect(engine).get_table_names()
     engine.dispose()

@@ -55,6 +55,19 @@ async def share_context(context_in: ContextShare, context: WorkspaceContext = De
     except AttachmentError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
+    from app.services import webhook_service
+
+    webhook_service.dispatch(
+        context.workspace_id,
+        "context.shared",
+        {
+            "context_id": shared_item["context_id"],
+            "title": shared_item["title"],
+            "type": shared_item["type"],
+            "by": context.user_id,
+        },
+    )
+
     share_event = CONTEXT_SHARED_EVENT.get(context_in.type, "NEW_CONTEXT")
     await manager.broadcast_all(context.workspace_id, share_event, shared_item)
 
@@ -113,6 +126,9 @@ async def delete_context(context_id: str, context: WorkspaceContext = Depends(ge
         kind=item.get("type"),
         attachments_removed=attachments_removed,
     )
+    from app.services import webhook_service
+
+    webhook_service.dispatch(context.workspace_id, "context.deleted", {"context_id": context_id, "by": context.user_id})
     await manager.broadcast_all(context.workspace_id, "CONTEXT_DELETED", {"context_id": context_id})
     return None
 

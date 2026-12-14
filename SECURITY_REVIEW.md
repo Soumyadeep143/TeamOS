@@ -276,3 +276,31 @@ and would put a write on every read, which is the worse trade at this size.
 
 Migration `0010` gives the table admin-only row level security and revokes `anon`; the coverage test
 refused to let it ship without that. Eleven tests, including the orphaned-key degradation.
+
+## Webhooks, 14 December 2026
+
+Endpoints are admin-only and workspace-scoped, and the URL must be https or http on localhost for
+development: a webhook that posts a workspace's activity over plain http to a remote host is a
+disclosure, not a convenience.
+
+The signing secret is the one thing stored in plaintext, because it has to be readable in order to
+sign a request. That is why the table's row level security is admin-only, and why the secret is shown
+once at creation and never returned by the list route. Receivers verify
+`X-TeamOS-Signature: sha256=<hmac of the raw body>` with the shared secret.
+
+Deliveries carry the event name, a delivery id and the signature, so a receiver can deduplicate by id
+and reject a replayed body by signature.
+
+The failure policy, which is the part that goes wrong elsewhere:
+
+- a 2xx is delivered;
+- a 4xx other than 429 is a refusal and is **not** retried, because the endpoint said no and
+  repeating the request will not change its mind;
+- a 429, a 5xx or a network error is retried at 0s, 1m, 5m, 30m, 2h and 6h, then failed for good, so
+  every delivery reaches a terminal state and nothing queues forever;
+- an endpoint that fails ten deliveries in a row is disabled automatically, audited as
+  `webhook.auto_disabled`, and stays disabled until an admin turns it back on.
+
+Silence is the failure mode this is built against: a webhook that stopped arriving is otherwise
+indistinguishable from one that was never configured. Every attempt is recorded with its status,
+attempt count and last error, and the delivery log is readable by an admin.
