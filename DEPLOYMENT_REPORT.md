@@ -205,6 +205,29 @@ Patterns cover Google, OpenAI, Anthropic, GitHub, AWS, Slack, JWTs, private-key 
 `service_role` string, a Postgres URI carrying a password, a `VERCEL_OIDC_TOKEN`, and an env-shaped
 `NAME=value` line.
 
+### Testing the scanner itself
+
+Two ways a scanner like this fails silently, and both have been seen in real projects:
+
+- the placeholder filter is wide enough to swallow a true positive, because the planted value sat
+  near a word like "fake" on the same line
+- a pattern is too narrow to match a real key, so a whole class of key is never reported (an OpenAI
+  pattern that forbids hyphens misses every `sk-proj-` key)
+
+So the placeholder window is 20 characters either side of the match, and nothing more: only a
+placeholder marker sitting immediately next to a value excuses it. And `scripts/test_artifact_scan.py`
+plants one randomly generated, realistically shaped key per pattern into a scratch artifact, wrapped
+in ordinary minified code, and requires the scanner to report each one by name.
+
+14 of 14 patterns reported, placeholders stayed quiet:
+
+    google api key, openai key (both sk- and sk-proj- shapes), anthropic key, github token
+    (ghp_ and gho_), aws access key, slack token, jwt, supabase service key, postgres uri with a
+    password, vercel oidc token, private key block, env-shaped assignment
+
+And the test can fail: with the OpenAI pattern deleted from a copy of the scanner, it reports both
+OpenAI cases as MISS and exits 1. A harness that has never failed is not a harness either.
+
 The check has a control, because a scan that has never failed is not evidence: planting a Google-key
 shaped value in a scratch artifact makes it exit non-zero and name the file and line, and a second
 planted copy carrying an Anthropic key, a Postgres URI with a password and an env-shaped assignment

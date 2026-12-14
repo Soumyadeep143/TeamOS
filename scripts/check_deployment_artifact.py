@@ -38,11 +38,15 @@ PATTERNS = {
     ),
 }
 
+# Only a placeholder marker sitting immediately next to the match excuses it. The window is
+# deliberately small: a wide window is how a real key gets swallowed because the line happens to
+# mention "example" forty characters away. Twenty characters each side, and nothing more.
 PLACEHOLDER = re.compile(
-    r"your[_-]?(?:api[_-]?)?key|your[_-].*here|change[-_]?me|placeholder|example\.com|xxx+|"
+    r"your[_-]?(?:api[_-]?)?key|your[_-][a-z]*[_-]?here|change[-_]?me|placeholder|example\.com|xxx+|"
     r"<[a-z_]+>|\$\{[A-Z_]+\}|process\.env",
     re.IGNORECASE,
 )
+PLACEHOLDER_WINDOW = 20
 
 
 def scan(root: Path) -> tuple[int, list[tuple[str, str, int]]]:
@@ -58,10 +62,9 @@ def scan(root: Path) -> tuple[int, list[tuple[str, str, int]]]:
         scanned += 1
         for name, pattern in PATTERNS.items():
             for match in pattern.finditer(text):
-                line_start = text.rfind("\n", 0, match.start()) + 1
-                line_end = text.find("\n", match.start())
-                line = text[line_start : line_end if line_end != -1 else len(text)]
-                if PLACEHOLDER.search(line):
+                window_start = max(0, match.start() - PLACEHOLDER_WINDOW)
+                window_end = min(len(text), match.end() + PLACEHOLDER_WINDOW)
+                if PLACEHOLDER.search(text[window_start:window_end]):
                     continue
                 hits.append((str(path.relative_to(root)), name, text.count("\n", 0, match.start()) + 1))
     return scanned, hits
