@@ -63,7 +63,7 @@ and LCP 3.2s before the change.
 | --- | --- | --- | --- |
 | Landing page | https://teamos-landing.vercel.app | Vercel, project `teamos-landing` | Live, public, HTTP 200 |
 | Repository | https://github.com/Soumyadeep143/TeamOS | GitHub | Public |
-| Backend API | blueprint ready, not deployed | | `render.yaml` in the repository: free plan, `/health` probe, CORS naming the landing origin. Needs a Render account, which this project does not have |
+| Backend API | live, free plan | https://teamos-api-5aqu.onrender.com | Render web service `teamos-api` from `apps/backend`, plan free, region ohio, health probe `/health`, CORS naming the landing origin only. Verified by `scripts/probe_deployed_api.sh`, seven checks passing, not by a deploy status |
 | Extension | none published | | Unpacked install only |
 
 ## Vercel configuration
@@ -128,13 +128,47 @@ Recorded so no later pass invents a warm-up loop:
 - **The extension.** There is no Chrome Web Store listing and no signed release. Installing means
   building it and loading `apps/extension/build/chrome-mv3-prod` unpacked. The landing page states
   this in the Install section and in the status band.
-- **The backend.** It runs on `localhost:8000` for the screenshots and the browser tests. A Render
-  blueprint is written and committed (`render.yaml`): free plan, `rootDir: apps/backend`,
-  `pip install .` then `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `healthCheckPath: /health`,
-  and the environment a production service needs in order to start at all. It is not deployed because
-  this project has no Render account: creating a service needs a Render API token or a dashboard
-  action from the owner of that account, and that is the one thing here that cannot be done from
-  inside the repository.
+- **The backend.** Live at https://teamos-api-5aqu.onrender.com on Render's free plan, service
+  `teamos-api`, region ohio, deploying `apps/backend` from `main` with `pip install .` and
+  `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health probe `/health`. Environment:
+  `TEAMOS_ENV=production`, `TEAMOS_AUTH_MODE=supabase`, the Supabase project URL,
+  `TEAMOS_CORS_ORIGINS=https://teamos-landing.vercel.app`, and Render-generated `TEAMOS_JWT_SECRET`
+  and `TEAMOS_STORAGE_KEY`. `render.yaml` in the repository describes the same service, so it can be
+  recreated from the blueprint.
+
+  Verified by probing the live URL rather than by reading a deploy status:
+
+      probing https://teamos-api-5aqu.onrender.com
+        ok    health answers online (status 200)
+        ok    auth mode is supabase, the only mode production accepts
+        ok    the deployed code has the webhook routes
+        ok    the deployed code has the destination kind field
+        ok    an anonymous call is refused (status 401)
+        ok    CORS allows the landing origin (access-control-allow-origin: https://teamos-landing.vercel.app)
+        ok    CORS does not answer a foreign origin (no header)
+      PASS
+
+  The two route checks matter more than the health check: the webhook routes and the destination
+  `kind` field exist only in commits from tonight, so a service answering them is serving the newest
+  code and not an older build that happens to be up.
+
+  Three defects were found by actually deploying, none of which a local test had caught:
+
+  1. The health endpoint was at `/` only. Render probes `/health`, treats a 404 as unhealthy, and
+     would have kept a healthy service permanently out of rotation. `/health` now exists, with a test.
+  2. `pip install .` could not build at all: setuptools had no idea the application lives in `app/`.
+     The build failed in twelve seconds with `Exited with status 1` and no explanation. Package
+     discovery is now declared.
+  3. The service then started and died with `ModuleNotFoundError: No module named 'jwt'`. `pyjwt` and
+     `cryptography` are imported by the code and were never declared, because both happened to be
+     installed in the development environment. Both are declared now, verified by installing only the
+     declared dependencies into a fresh virtualenv and serving `/health` from it.
+
+  Three limits, in the words the readiness row uses: there is no database, so the service runs on the
+  in-memory store and loses everything on restart or sleep; the free tier sleeps after inactivity, so
+  the first request after a quiet period takes about a minute; and production only accepts Supabase
+  tokens, so real sign-in depends on the Supabase harness account that is still outstanding. A
+  deployed API nobody can sign in to is honest progress, not a finished product.
 
   What is already proven about it, locally, with the exact production environment the blueprint sets
   (`TEAMOS_ENV=production`, `TEAMOS_AUTH_MODE=supabase`, the Supabase URL, the landing origin, a
