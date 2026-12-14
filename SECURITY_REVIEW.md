@@ -240,3 +240,14 @@ nothing leaks.
 Eight tests, including a private item invisible in both feed and search to another member, visible
 to an admin, an author toggling it both ways, another member refused the change, and an unknown
 value refused by the schema.
+
+## Saved collections, 14 December 2026
+
+Saved items are the narrowest policies in the schema: a member reads, inserts and deletes only their
+own rows, and an admin has no business reading another person's collection. The coverage test
+demanded the policies before the table could ship, and the real-Postgres suite then caught something
+the SQLite run could not: the migration's revision id was longer than Alembic's 32-character version
+column, so the chain failed on Postgres and passed on SQLite. Shortened, and the chain applies.
+
+Saving an item the caller cannot see is refused, so a collection cannot become a way around the
+visibility rule added earlier tonight.

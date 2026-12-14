@@ -106,3 +106,17 @@ That makes 31 REST routes.
 | PATCH | `/workspace/{workspace_id}` | owner or admin in that workspace | Renames or re-describes the workspace. Audited as `workspace.updated` with the fields that changed, and broadcast as `WORKSPACE_UPDATED` |
 
 That makes 32 REST routes.
+
+## Saved collections, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| GET | `/saved/` | any member | The caller's own saved items, grouped by label, newest first, with the items resolved and screenshots signed |
+| POST | `/saved/{context_id}` | any member | Body `{"label": "Q1 research"}`, or no label for Unsorted. Re-saving moves the item between collections rather than duplicating it |
+| DELETE | `/saved/{context_id}` | any member | Removes it from the caller's collection |
+
+A saved item belongs to one member, not the workspace: every read filters on the owner, so a
+collection is not a shared resource. Saving an item you cannot see is refused, so a collection
+cannot be used to read past a visibility rule. Migration `0007` creates the table.
+
+That makes 35 REST routes.

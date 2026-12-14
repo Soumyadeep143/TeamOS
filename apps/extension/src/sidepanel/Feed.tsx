@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getContextFeed, setContextVisibility } from "@teamos/sdk";
+import { getContextFeed, listSaved, saveItem, setContextVisibility, unsaveItem } from "@teamos/sdk";
 import { readStoredSession } from "../session";
 import { flushShareQueue, shareOrQueue, shareQueue } from "../queue";
-import type { SharedContext } from "@teamos/types";
+import type { SavedCollection, SharedContext } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
 const FEED_EVENTS = new Set(["PAGE_SHARED", "DOCUMENT_SHARED", "HIGHLIGHT_SHARED", "NEW_CONTEXT", "SUMMARY_READY"]);
@@ -15,11 +15,29 @@ export function Feed() {
   const [queuedCount, setQueuedCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [collections, setCollections] = useState<SavedCollection[]>([]);
+  const [collectionName, setCollectionName] = useState("");
 
   useEffect(() => {
     // Only the author may change who can see an item, so the row has to know who that is.
     readStoredSession().then((session) => setCurrentUserId(session?.userId ?? null));
   }, []);
+
+  const savedIds = new Set(collections.flatMap((collection) => collection.items.map((item) => item.context_id)));
+
+  const toggleSaved = async (item: SharedContext) => {
+    try {
+      if (savedIds.has(item.context_id)) {
+        await unsaveItem(item.context_id);
+      } else {
+        // The name typed at the top of the Saved section, or nothing, which means Unsorted.
+        await saveItem(item.context_id, collectionName.trim() || undefined);
+      }
+      setCollections(await listSaved());
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not change your saved items.");
+    }
+  };
 
   const toggleVisibility = async (item: SharedContext) => {
     const next = item.visibility === "private" ? "workspace" : "private";
@@ -40,6 +58,7 @@ export function Feed() {
     try {
       const data = await getContextFeed();
       setFeedItems(data);
+      setCollections(await listSaved());
     } catch (error) {
       console.error("Error fetching feed:", error);
     } finally {
@@ -150,6 +169,61 @@ export function Feed() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      {/* A member's own saved items, grouped by the collection name typed here. */}
+      <div style={{ backgroundColor: "#1e293b", border: "1px solid #334155", borderRadius: "8px", padding: "10px" }}>
+        <div style={{ fontSize: "12px", fontWeight: 600, color: "#f1f5f9", marginBottom: "6px" }}>
+          Saved
+          <span style={{ marginLeft: "6px", fontWeight: 400, color: "#64748b" }}>
+            {collections.reduce((total, collection) => total + collection.count, 0)} items
+          </span>
+        </div>
+        <input
+          type="text"
+          value={collectionName}
+          onChange={(event) => setCollectionName(event.target.value)}
+          placeholder="Collection name (optional)"
+          aria-label="Collection name for items you save next"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            backgroundColor: "#0f172a",
+            color: "white",
+            border: "1px solid #334155",
+            borderRadius: "6px",
+            padding: "6px 8px",
+            fontSize: "11px"
+          }}
+        />
+        {collections.length === 0 ? (
+          <div style={{ fontSize: "11px", color: "#64748b", marginTop: "6px" }}>
+            Nothing saved yet. Use the star on any item below.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "8px" }}>
+            {collections.map((collection) => (
+              <div key={collection.label}>
+                <div style={{ fontSize: "11px", color: "#38bdf8", fontWeight: 600 }}>
+                  {collection.label} ({collection.count})
+                </div>
+                {collection.items.map((item) => (
+                  <div
+                    key={item.saved_id}
+                    style={{ display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "11px", color: "#cbd5e1" }}>
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleSaved(item)}
+                      style={{ background: "none", border: "none", color: "#64748b", fontSize: "10px", cursor: "pointer", padding: 0 }}>
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Share Box Form */}
       <form onSubmit={handleShare} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <textarea
@@ -285,6 +359,20 @@ export function Feed() {
                     Private
                   </span>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => toggleSaved(item)}
+                  aria-pressed={savedIds.has(item.context_id)}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: savedIds.has(item.context_id) ? "#fbbf24" : "#64748b",
+                    fontSize: "10px",
+                    cursor: "pointer",
+                    padding: 0
+                  }}>
+                  {savedIds.has(item.context_id) ? "★ Saved" : "☆ Save"}
+                </button>
                 {item.created_by === currentUserId ? (
                   <button
                     type="button"

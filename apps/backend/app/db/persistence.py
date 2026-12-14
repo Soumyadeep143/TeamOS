@@ -168,6 +168,36 @@ def delete_comment(comment_id: str) -> None:
             session.delete(row)
 
 
+def save_saved_item(saved: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    from app.db.models import SavedItem
+
+    with session_scope() as session:
+        row = session.get(SavedItem, saved["saved_id"])
+        if row is None:
+            row = SavedItem(
+                saved_id=saved["saved_id"],
+                workspace_id=saved["workspace_id"],
+                owner_id=saved["owner_id"],
+                context_id=saved["context_id"],
+            )
+            session.add(row)
+        row.label = saved.get("label")
+        row.created_at = _as_datetime(saved.get("created_at"))
+
+
+def delete_saved_item(saved_id: str) -> None:
+    if not enabled():
+        return
+    from app.db.models import SavedItem
+
+    with session_scope() as session:
+        row = session.get(SavedItem, saved_id)
+        if row is not None:
+            session.delete(row)
+
+
 def delete_context(context_id: str) -> None:
     if not enabled():
         return

@@ -14,6 +14,7 @@ from app.api.members import router as members_router
 from app.api.notifications import router as notifications_router
 from app.api.progress import router as progress_router
 from app.api.storage import router as storage_router
+from app.api.saved import router as saved_router
 from app.api.tasks import router as tasks_router
 from app.api.timeline import router as timeline_router
 from app.api.websocket import router as websocket_router, ws_router
@@ -67,6 +68,7 @@ for router in (
     activity_router,
     audit_router,
     comments_router,
+    saved_router,
     auth_router,
     workspace_router,
     members_router,

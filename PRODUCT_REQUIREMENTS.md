@@ -190,3 +190,15 @@ Two defects were found while wiring it, both the same shape as the presence one:
 identified "you" as a fixed `user-1`, so a signed-in account would see someone else's presence as
 its own and send its focus-mode changes as that id; and a newly created task was assigned to
 `user-1` regardless of who created it. Both now read the signed-in account from the stored session.
+
+## Saved collections, 14 December 2026
+
+Any member can save a shared item to their own collection, named or unsorted, and see their
+collections at the top of the Feed with a star on each row that reflects whether it is saved. A
+collection is private to the person who made it: another member's saves are not visible, and saving
+an item you cannot see is refused rather than silently granting you a way to read it.
+
+Re-saving an item with a different name moves it between collections instead of creating a second
+copy, and an unlabelled save lands in "Unsorted". Verified through the UI: a collection named "Q1
+research", an item starred, the star flipping to ★ Saved, the collection listed with its count and a
+Remove action, and the backend logging the POST. Screenshot at 430.

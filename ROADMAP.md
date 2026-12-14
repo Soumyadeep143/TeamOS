@@ -118,4 +118,7 @@ Extension onboarding is done as of 14 December: three first-run steps, dismissed
 Workspace settings are done as of 14 December, and with them a class of defect: the panel had three
 places that assumed the signed-in user was `user-1`, and all three now read the session.
 
-The only P1 item left is saved collections.
+Saved collections landed last, so **P1 is complete**: workspace creation, invitations, roles, projects
+and sprints, task assignment, due dates, comments and activity, search, notifications, saved
+collections, progress reporting, workspace settings, per-resource permissions, duplicate
+explanations and onboarding.

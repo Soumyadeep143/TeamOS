@@ -12,6 +12,7 @@ import type {
   Task,
   TaskComment,
   ActivityRecord,
+  SavedCollection,
   TaskCreate,
   TaskUpdate,
   TimelineEvent,
@@ -94,6 +95,18 @@ export const setContextVisibility = (contextId: string, visibility: "workspace" 
     method: "PATCH",
     body: JSON.stringify({ visibility })
   });
+
+export const listSaved = () =>
+  request<{ workspace_id: string; total: number; collections: SavedCollection[] }>("/saved/").then((r) => r.collections);
+
+export const saveItem = (contextId: string, label?: string) =>
+  request<{ saved_id: string; label: string | null }>(`/saved/${contextId}`, {
+    method: "POST",
+    body: JSON.stringify({ label: label ?? null })
+  });
+
+export const unsaveItem = (contextId: string) =>
+  request<void>(`/saved/${contextId}`, { method: "DELETE" });
 
 // Comments and activity
 export const listComments = (taskId: string) =>

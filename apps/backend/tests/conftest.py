@@ -49,5 +49,6 @@ def reset_store():
     db.memberships.clear()
     db.invites.clear()
     db.comments.clear()
+    db.saved.clear()
     db._init_demo_data()
     yield

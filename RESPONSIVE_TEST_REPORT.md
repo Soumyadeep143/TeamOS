@@ -142,3 +142,9 @@ The Team tab with the settings block was captured from the real extension at 430
 through the UI: the name input holds the new value, Save sits below it, and "Saved" appears beside
 it. The member cards above show the signed-in account with its You badge, which is the identity fix
 rather than a coincidence.
+
+## Side panel, saved collections, 14 December 2026
+
+The Feed tab with a named collection and a starred item was captured from the real extension at
+430x880 and inspected: the Saved block sits above the share box with its count, the collection name
+and the item with a Remove action, and the row below shows ★ Saved next to the visibility control.

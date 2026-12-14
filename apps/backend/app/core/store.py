@@ -31,6 +31,8 @@ class MemoryStore:
         self.invites: Dict[str, Dict[str, Any]] = {}
         # comment_id -> comment. Workspace-scoped like everything else.
         self.comments: Dict[str, Dict[str, Any]] = {}
+        # saved_id -> saved item. One member's collection, so reads filter on owner_id.
+        self.saved: Dict[str, Dict[str, Any]] = {}
         self._init_demo_data()
 
     # ---- membership helpers -------------------------------------------------

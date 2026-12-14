@@ -83,6 +83,17 @@ export interface Task {
   overdue?: boolean;
 }
 
+export interface SavedItem extends SharedContext {
+  saved_id: string;
+  saved_at: string;
+}
+
+export interface SavedCollection {
+  label: string;
+  count: number;
+  items: SavedItem[];
+}
+
 export interface TaskComment {
   comment_id: string;
   workspace_id: string;
