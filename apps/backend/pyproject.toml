@@ -34,6 +34,12 @@ browser = [
     "browser-use>=0.2.0",
 ]
 
+# Package discovery, without which `pip install .` fails before it installs anything: setuptools
+# cannot guess that the application lives in `app/`, and a hosting platform's build then dies in
+# twelve seconds with an error that says nothing about the real cause.
+[tool.setuptools.packages.find]
+include = ["app*"]
+
 [project.scripts]
 start = "app.main:start"
 
