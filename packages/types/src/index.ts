@@ -83,6 +83,30 @@ export interface Task {
   overdue?: boolean;
 }
 
+export type WebhookKind = "signed" | "slack";
+
+export interface WebhookEndpointSummary {
+  endpoint_id: string;
+  workspace_id: string;
+  url: string;
+  events: string[];
+  kind: WebhookKind;
+  active: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+export interface WebhookDeliverySummary {
+  delivery_id: string;
+  endpoint_id: string;
+  event: string;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  delivered_at: string | null;
+}
+
 export interface ApiKeySummary {
   key_id: string;
   workspace_id: string;

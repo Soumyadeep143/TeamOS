@@ -14,6 +14,9 @@ import type {
   ActivityRecord,
   SavedCollection,
   ApiKeySummary,
+  WebhookDeliverySummary,
+  WebhookEndpointSummary,
+  WebhookKind,
   TaskCreate,
   TaskUpdate,
   TimelineEvent,
@@ -110,6 +113,40 @@ export const createApiKey = (workspaceId: string, name: string, scopes: string[]
 
 export const revokeApiKey = (workspaceId: string, keyId: string) =>
   request<void>(`/workspace/${workspaceId}/api-keys/${keyId}`, { method: "DELETE" });
+
+export const listWebhooks = (workspaceId: string) =>
+  request<{ workspace_id: string; count: number; webhooks: WebhookEndpointSummary[] }>(
+    `/workspace/${workspaceId}/webhooks`
+  ).then((r) => r.webhooks);
+
+export const createWebhook = (
+  workspaceId: string,
+  payload: { url: string; events: string[]; kind?: WebhookKind }
+) =>
+  request<WebhookEndpointSummary & { secret: string | null }>(`/workspace/${workspaceId}/webhooks`, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+
+export const setWebhookActive = (workspaceId: string, endpointId: string, active: boolean) =>
+  request<WebhookEndpointSummary>(`/workspace/${workspaceId}/webhooks/${endpointId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ active })
+  });
+
+export const rotateWebhookSecret = (workspaceId: string, endpointId: string) =>
+  request<WebhookEndpointSummary & { secret: string }>(
+    `/workspace/${workspaceId}/webhooks/${endpointId}/rotate`,
+    { method: "POST" }
+  );
+
+export const deleteWebhook = (workspaceId: string, endpointId: string) =>
+  request<void>(`/workspace/${workspaceId}/webhooks/${endpointId}`, { method: "DELETE" });
+
+export const listWebhookDeliveries = (workspaceId: string, limit = 20) =>
+  request<{ workspace_id: string; count: number; deliveries: WebhookDeliverySummary[] }>(
+    `/workspace/${workspaceId}/webhooks/deliveries?limit=${limit}`
+  ).then((r) => r.deliveries);
 
 export const listSaved = () =>
   request<{ workspace_id: string; total: number; collections: SavedCollection[] }>("/saved/").then((r) => r.collections);

@@ -144,6 +144,11 @@ audited, a delivery log that answers "is this working", and secret rotation next
 channel inherits the retry policy and the delivery log. It posts Slack's message shape, holds no
 signing secret, and escapes titles so a hostile task name cannot mention a channel or forge a link.
 
+Both kinds are visible in the panel as of 14 December: an Integrations section in the Team tab lists
+every destination with its state as a sentence, the last few deliveries with what happened to them,
+the rotate control next to the destination, and a dead destination that says what killed it and what
+to do next. Screenshot-verified at 430 and 360, with no horizontal overflow at 360.
+
 ### Deferred, with the reason
 
 **GitHub integration and issue/pull-request references are deferred, not cancelled.** The honest cost

@@ -1,16 +1,33 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   createApiKey,
+  createWebhook,
+  deleteWebhook,
   getIdentity,
   getWorkspace,
   listApiKeys,
   listMembers,
+  listWebhookDeliveries,
+  listWebhooks,
   revokeApiKey,
+  rotateWebhookSecret,
+  setWebhookActive,
   updateMemberPresence,
   updateWorkspace
 } from "@teamos/sdk";
 import { canCreateKey, describeLastUsed, isStale, revokeWarning, scopeSummary, SCOPE_CONSEQUENCES } from "../apiKeys";
+import {
+  canSubmitDestination,
+  describeDelivery,
+  describeDestinationState,
+  describeUrl,
+  eventLabel,
+  kindLabel,
+  slackUrlProblem,
+  WEBHOOK_EVENTS
+} from "../integrations";
 import type { ApiKeySummary } from "@teamos/types";
+import type { WebhookDeliverySummary, WebhookEndpointSummary, WebhookKind } from "@teamos/types";
 import type { Member } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
@@ -32,6 +49,21 @@ export function Team() {
   const [newKeySecret, setNewKeySecret] = useState<string | null>(null);
   const [confirmingRevoke, setConfirmingRevoke] = useState<string | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [destinations, setDestinations] = useState<WebhookEndpointSummary[]>([]);
+  const [deliveries, setDeliveries] = useState<WebhookDeliverySummary[]>([]);
+  const [destinationKind, setDestinationKind] = useState<WebhookKind>("slack");
+  const [destinationUrl, setDestinationUrl] = useState("");
+  const [destinationEvents, setDestinationEvents] = useState<string[]>([]);
+  const [destinationError, setDestinationError] = useState<string | null>(null);
+  // The same box shows a secret after creating a destination and after rotating one, but the two
+  // situations are not the same: on creation nothing stopped working, and saying it did is a lie the
+  // person will act on.
+  const [newSigningSecret, setNewSigningSecret] = useState<{
+    endpointId: string;
+    secret: string;
+    reason: "created" | "rotated";
+  } | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 
   const fetchMembers = useCallback(async () => {
     try {
@@ -47,6 +79,8 @@ export function Team() {
       setWorkspaceName((previous) => previous || workspace.name);
       if (identity.role === "owner" || identity.role === "admin") {
         setApiKeys(await listApiKeys(identity.workspace_id));
+        setDestinations(await listWebhooks(identity.workspace_id));
+        setDeliveries(await listWebhookDeliveries(identity.workspace_id, 10));
       }
       const currentUser = data.find((m) => m.user_id === identity.user_id);
       if (currentUser) {
@@ -508,6 +542,248 @@ export function Team() {
           {keyError ? (
             <p role="alert" style={{ fontSize: "11px", color: "#fca5a5", margin: "6px 0 0" }}>
               {keyError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {role === "owner" || role === "admin" ? (
+        <div style={{ backgroundColor: "#1e293b", border: "1px solid #334155", borderRadius: "8px", padding: "12px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 600, color: "#f1f5f9", marginBottom: "4px" }}>Integrations</div>
+          <div style={{ fontSize: "11px", color: "#94a3b8", lineHeight: 1.4, marginBottom: "8px" }}>
+            Where workspace events are sent. A Slack channel posts one line per event; a signed webhook posts JSON with
+            a signature your receiver can check.
+          </div>
+
+          {destinations.length === 0 ? (
+            <div style={{ fontSize: "11px", color: "#64748b", marginBottom: "8px" }}>Nothing is connected yet.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
+              {destinations.map((destination) => {
+                const recent = deliveries.filter((delivery) => delivery.endpoint_id === destination.endpoint_id).slice(0, 3);
+                return (
+                  <div key={destination.endpoint_id} style={{ border: "1px solid #334155", borderRadius: "6px", padding: "8px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "baseline" }}>
+                      <span style={{ fontSize: "12px", fontWeight: 600, color: "#f1f5f9" }}>{kindLabel(destination.kind)}</span>
+                      <span style={{ fontSize: "10px", color: "#64748b" }}>{describeUrl(destination.url)}</span>
+                    </div>
+                    <div style={{ fontSize: "11px", color: destination.active ? "#10b981" : "#fbbf24", marginTop: "2px", lineHeight: 1.4 }}>
+                      {describeDestinationState(destination)}
+                    </div>
+                    <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px" }}>
+                      {destination.events.map(eventLabel).join("; ")}
+                    </div>
+                    {recent.length > 0 ? (
+                      <ul style={{ margin: "6px 0 0", paddingLeft: "14px", fontSize: "10px", color: "#64748b", lineHeight: 1.5 }}>
+                        {recent.map((delivery) => (
+                          <li key={delivery.delivery_id}>
+                            {eventLabel(delivery.event)}: {describeDelivery(delivery)}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div style={{ fontSize: "10px", color: "#64748b", marginTop: "4px" }}>Nothing has fired yet.</div>
+                    )}
+                    <div style={{ display: "flex", gap: "10px", marginTop: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!workspaceId) return;
+                          try {
+                            await setWebhookActive(workspaceId, destination.endpoint_id, !destination.active);
+                            setDestinations(await listWebhooks(workspaceId));
+                            setDestinationError(null);
+                          } catch (error) {
+                            setDestinationError(error instanceof Error ? error.message : "Could not change that destination.");
+                          }
+                        }}
+                        style={{ background: "none", border: "none", color: "#38bdf8", fontSize: "11px", cursor: "pointer", padding: 0 }}>
+                        {destination.active ? "Turn off" : "Turn back on"}
+                      </button>
+                      {destination.kind === "signed" ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!workspaceId) return;
+                            try {
+                              const rotated = await rotateWebhookSecret(workspaceId, destination.endpoint_id);
+                              setNewSigningSecret({
+                                endpointId: destination.endpoint_id,
+                                secret: rotated.secret,
+                                reason: "rotated"
+                              });
+                              setDestinationError(null);
+                            } catch (error) {
+                              setDestinationError(error instanceof Error ? error.message : "Could not rotate the secret.");
+                            }
+                          }}
+                          style={{ background: "none", border: "none", color: "#38bdf8", fontSize: "11px", cursor: "pointer", padding: 0 }}>
+                          Rotate signing secret
+                        </button>
+                      ) : null}
+                      {confirmingDelete === destination.endpoint_id ? (
+                        <span style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <span style={{ fontSize: "10px", color: "#fca5a5" }}>Remove this destination?</span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!workspaceId) return;
+                              try {
+                                await deleteWebhook(workspaceId, destination.endpoint_id);
+                                setDestinations(await listWebhooks(workspaceId));
+                                setConfirmingDelete(null);
+                              } catch (error) {
+                                setDestinationError(error instanceof Error ? error.message : "Could not remove that destination.");
+                              }
+                            }}
+                            style={{ background: "none", border: "none", color: "#fca5a5", fontSize: "11px", cursor: "pointer", padding: 0, fontWeight: 600 }}>
+                            Remove
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingDelete(null)}
+                            style={{ background: "none", border: "none", color: "#94a3b8", fontSize: "11px", cursor: "pointer", padding: 0 }}>
+                            Keep it
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingDelete(destination.endpoint_id)}
+                          style={{ background: "none", border: "none", color: "#94a3b8", fontSize: "11px", cursor: "pointer", padding: 0 }}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    {newSigningSecret?.endpointId === destination.endpoint_id ? (
+                      <div style={{ marginTop: "8px", border: "1px solid #38bdf8", borderRadius: "6px", padding: "8px" }}>
+                        <div style={{ fontSize: "11px", color: "#f1f5f9", fontWeight: 600 }}>
+                          {newSigningSecret.reason === "rotated"
+                            ? "The old secret stopped working. Copy the new one now - it is shown once"
+                            : "Copy this now - it is shown once and cannot be read back. Your receiver checks every request with it."}
+                        </div>
+                        <code
+                          style={{
+                            display: "block",
+                            marginTop: "4px",
+                            fontSize: "11px",
+                            color: "#e2e8f0",
+                            wordBreak: "break-all",
+                            backgroundColor: "#0f172a",
+                            padding: "6px",
+                            borderRadius: "4px"
+                          }}>
+                          {newSigningSecret.secret}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => setNewSigningSecret(null)}
+                          style={{ background: "none", border: "none", color: "#38bdf8", fontSize: "11px", cursor: "pointer", padding: 0, marginTop: "6px" }}>
+                          I have copied it
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
+            <legend style={{ fontSize: "11px", color: "#94a3b8", padding: 0 }}>Add a destination</legend>
+            <div style={{ display: "flex", gap: "10px", marginTop: "4px", flexWrap: "wrap" }}>
+              {(["slack", "signed"] as const).map((kind) => (
+                <label key={kind} style={{ display: "flex", gap: "6px", alignItems: "center", fontSize: "11px", color: "#cbd5e1" }}>
+                  <input
+                    type="radio"
+                    name="destination-kind"
+                    checked={destinationKind === kind}
+                    onChange={() => setDestinationKind(kind)}
+                  />
+                  {kindLabel(kind)}
+                </label>
+              ))}
+            </div>
+            <input
+              aria-label="Destination URL"
+              type="url"
+              value={destinationUrl}
+              onChange={(event) => setDestinationUrl(event.target.value)}
+              placeholder={destinationKind === "slack" ? "https://hooks.slack.com/services/..." : "https://your-service.example/hooks"}
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                marginTop: "6px",
+                backgroundColor: "#0f172a",
+                color: "white",
+                border: "1px solid #334155",
+                borderRadius: "6px",
+                padding: "8px 10px",
+                fontSize: "12px"
+              }}
+            />
+            {destinationKind === "slack" && destinationUrl.trim() && slackUrlProblem(destinationUrl) ? (
+              <p style={{ fontSize: "10px", color: "#fbbf24", margin: "4px 0 0", lineHeight: 1.4 }}>
+                {slackUrlProblem(destinationUrl)}
+              </p>
+            ) : null}
+            <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+              {WEBHOOK_EVENTS.map((event) => (
+                <label key={event.id} style={{ display: "flex", gap: "8px", alignItems: "flex-start", fontSize: "11px", color: "#cbd5e1" }}>
+                  <input
+                    type="checkbox"
+                    checked={destinationEvents.includes(event.id)}
+                    onChange={(changeEvent) =>
+                      setDestinationEvents((previous) =>
+                        changeEvent.target.checked ? [...previous, event.id] : previous.filter((id) => id !== event.id)
+                      )
+                    }
+                    style={{ marginTop: "2px" }}
+                  />
+                  <span>{event.label}</span>
+                </label>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={!canSubmitDestination(destinationKind, destinationUrl, destinationEvents) || !workspaceId}
+              onClick={async () => {
+                if (!workspaceId) return;
+                try {
+                  const created = await createWebhook(workspaceId, {
+                    url: destinationUrl.trim(),
+                    events: destinationEvents,
+                    kind: destinationKind
+                  });
+                  if (created.secret) {
+                    setNewSigningSecret({ endpointId: created.endpoint_id, secret: created.secret, reason: "created" });
+                  }
+                  setDestinationUrl("");
+                  setDestinationEvents([]);
+                  setDestinationError(null);
+                  setDestinations(await listWebhooks(workspaceId));
+                } catch (error) {
+                  setDestinationError(error instanceof Error ? error.message : "Could not add that destination.");
+                }
+              }}
+              style={{
+                marginTop: "8px",
+                backgroundColor: canSubmitDestination(destinationKind, destinationUrl, destinationEvents) ? "#3b82f6" : "#475569",
+                color: "white",
+                border: "none",
+                borderRadius: "6px",
+                padding: "6px 12px",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: canSubmitDestination(destinationKind, destinationUrl, destinationEvents) ? "pointer" : "not-allowed"
+              }}>
+              Add destination
+            </button>
+          </fieldset>
+
+          {destinationError ? (
+            <p role="alert" style={{ fontSize: "11px", color: "#fca5a5", margin: "6px 0 0" }}>
+              {destinationError}
             </p>
           ) : null}
         </div>
