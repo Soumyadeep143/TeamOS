@@ -179,3 +179,14 @@ shows the card again, so a storage mishap errs towards explaining rather than to
 
 Verified in the real extension: a fresh profile shows the card, "Got it" stores the flag, and a
 reload after that shows the dashboard without it.
+
+## Workspace settings, 14 December 2026
+
+An owner or admin can rename the workspace from the Team tab, with a Save that reports "Saved" or
+the server's refusal. A plain member does not see the block at all rather than seeing it and being
+refused, and the API refuses them independently of what the panel shows.
+
+Two defects were found while wiring it, both the same shape as the presence one: the Team tab
+identified "you" as a fixed `user-1`, so a signed-in account would see someone else's presence as
+its own and send its focus-mode changes as that id; and a newly created task was assigned to
+`user-1` regardless of who created it. Both now read the signed-in account from the stored session.

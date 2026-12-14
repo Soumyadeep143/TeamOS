@@ -115,4 +115,7 @@ enforced in the feed and the search, with an author control in the panel.
 
 Extension onboarding is done as of 14 December: three first-run steps, dismissed once and remembered.
 
-Still open in P1, in the order I would take them: saved collections and workspace settings.
+Workspace settings are done as of 14 December, and with them a class of defect: the panel had three
+places that assumed the signed-in user was `user-1`, and all three now read the session.
+
+The only P1 item left is saved collections.

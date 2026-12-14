@@ -98,3 +98,11 @@ it for the caller, so a private item never reaches a member who cannot see it. M
 adds the column with a server default of `workspace`, so existing rows behave exactly as before.
 
 That makes 31 REST routes.
+
+## Workspace settings, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| PATCH | `/workspace/{workspace_id}` | owner or admin in that workspace | Renames or re-describes the workspace. Audited as `workspace.updated` with the fields that changed, and broadcast as `WORKSPACE_UPDATED` |
+
+That makes 32 REST routes.

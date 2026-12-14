@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { addComment, createTask, listComments, listTasks, updateTask } from "@teamos/sdk";
 import type { Task, TaskComment } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
+import { readStoredSession } from "../session";
 
 const TASK_EVENTS = new Set(["TASK_CREATED", "TASK_UPDATED", "TASK_COMPLETED", "PROGRESS_UPDATED"]);
 
@@ -33,6 +34,12 @@ export function Tasks() {
   const [comments, setComments] = useState<Record<string, TaskComment[]>>({});
   const [commentDraft, setCommentDraft] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    // A new task is assigned to whoever is signed in, not to a fixed id.
+    readStoredSession().then((session) => setCurrentUserId(session?.userId ?? null));
+  }, []);
 
   const fetchTasks = useCallback(async () => {
     try {
@@ -65,7 +72,7 @@ export function Tasks() {
     try {
       await createTask({
         title: newTaskTitle,
-        assignee: "user-1",
+        assignee: currentUserId ?? undefined,
         checklist: [],
         // Empty means no date, which is different from "due today".
         due_date: newTaskDueDate || null

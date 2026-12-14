@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { listMembers, updateMemberPresence } from "@teamos/sdk";
+import { getIdentity, getWorkspace, listMembers, updateMemberPresence, updateWorkspace } from "@teamos/sdk";
 import type { Member } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
@@ -9,12 +9,26 @@ export function Team() {
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsSaved, setSettingsSaved] = useState(false);
 
   const fetchMembers = useCallback(async () => {
     try {
       const data = await listMembers();
       setMembers(data);
-      const currentUser = data.find((m) => m.user_id === "user-1");
+      // The signed-in account, not a fixed id: with real accounts a hardcoded id shows
+      // somebody else's presence as if it were yours.
+      const identity = await getIdentity();
+      setCurrentUserId(identity.user_id);
+      setRole(identity.role);
+      setWorkspaceId(identity.workspace_id);
+      const workspace = await getWorkspace(identity.workspace_id);
+      setWorkspaceName((previous) => previous || workspace.name);
+      const currentUser = data.find((m) => m.user_id === identity.user_id);
       if (currentUser) {
         setFocusMode(currentUser.status === "busy");
       }
@@ -42,7 +56,8 @@ export function Team() {
     const newStatus = focusMode ? "online" : "busy";
     setFocusMode(!focusMode);
     try {
-      await updateMemberPresence("user-1", {
+      if (!currentUserId) return;
+      await updateMemberPresence(currentUserId, {
         status: newStatus,
         current_activity: newStatus === "busy" ? "Focus Mode enabled" : "Working in browser"
       });
@@ -126,7 +141,7 @@ export function Team() {
       {/* Member cards */}
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {members.map((member) => {
-          const isUserSelf = member.user_id === "user-1";
+          const isUserSelf = member.user_id === currentUserId;
           const statusColors: Record<string, string> = {
             online: "#10b981",
             busy: "#ef4444",
@@ -233,6 +248,73 @@ export function Team() {
         <div style={{ fontSize: "11px", color: "#93c5fd", marginTop: "4px" }}>
           Shared schedule mapping helps plan synchronous action sprints.
         </div>
+
+      {role === "owner" || role === "admin" ? (
+        <div style={{ backgroundColor: "#1e293b", border: "1px solid #334155", borderRadius: "8px", padding: "12px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 600, color: "#f1f5f9", marginBottom: "8px" }}>
+            Workspace settings
+          </div>
+          <label htmlFor="workspace-name" style={{ fontSize: "11px", color: "#94a3b8" }}>
+            Name
+          </label>
+          <input
+            id="workspace-name"
+            type="text"
+            value={workspaceName}
+            onChange={(event) => {
+              setWorkspaceName(event.target.value);
+              setSettingsSaved(false);
+            }}
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              marginTop: "4px",
+              backgroundColor: "#0f172a",
+              color: "white",
+              border: "1px solid #334155",
+              borderRadius: "6px",
+              padding: "8px 10px",
+              fontSize: "12px"
+            }}
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              if (!workspaceId) return;
+              try {
+                await updateWorkspace(workspaceId, { name: workspaceName.trim() });
+                setSettingsError(null);
+                setSettingsSaved(true);
+              } catch (error) {
+                setSettingsSaved(false);
+                setSettingsError(error instanceof Error ? error.message : "Could not save the workspace name.");
+              }
+            }}
+            style={{
+              marginTop: "8px",
+              backgroundColor: "#3b82f6",
+              color: "white",
+              border: "none",
+              borderRadius: "6px",
+              padding: "6px 12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: "pointer"
+            }}>
+            Save
+          </button>
+          {settingsSaved ? (
+            <span role="status" style={{ marginLeft: "8px", fontSize: "11px", color: "#10b981" }}>
+              Saved
+            </span>
+          ) : null}
+          {settingsError ? (
+            <p role="alert" style={{ fontSize: "11px", color: "#fca5a5", margin: "6px 0 0" }}>
+              {settingsError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       </div>
     </div>
   );

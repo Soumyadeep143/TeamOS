@@ -83,6 +83,12 @@ export const createTask = (payload: TaskCreate) =>
 export const updateTask = (taskId: string, payload: TaskUpdate) =>
   request<Task>(`/task/${taskId}`, { method: "PATCH", body: JSON.stringify(payload) });
 
+export const getIdentity = () =>
+  request<{ user_id: string; email?: string | null; workspace_id: string; role: string }>("/auth/me");
+
+export const updateWorkspace = (workspaceId: string, payload: { name?: string; description?: string }) =>
+  request<Workspace>(`/workspace/${workspaceId}`, { method: "PATCH", body: JSON.stringify(payload) });
+
 export const setContextVisibility = (contextId: string, visibility: "workspace" | "private") =>
   request<SharedContext>(`/context/${contextId}/visibility`, {
     method: "PATCH",

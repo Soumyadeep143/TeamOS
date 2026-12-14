@@ -6,6 +6,11 @@ class WorkspaceCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100, description="The name of the workspace")
     description: Optional[str] = Field(None, max_length=255, description="Workspace description")
 
+class WorkspaceUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    description: Optional[str] = Field(None, max_length=255)
+
+
 class WorkspaceJoin(BaseModel):
     invite_code: str = Field(
         ...,

@@ -5,9 +5,16 @@ from app.core.audit import audit_log
 from app.core.store import db
 from app.core.auth import ROLE_RANK, WorkspaceContext, get_principal, get_workspace
 from app.core.security import Principal
-from app.schemas.workspace import InviteCreate, WorkspaceCreate, WorkspaceJoin, WorkspaceResponse
+from app.schemas.workspace import (
+    InviteCreate,
+    WorkspaceCreate,
+    WorkspaceJoin,
+    WorkspaceResponse,
+    WorkspaceUpdate,
+)
 from app.schemas.member import MemberResponse
 from app.services import invite_service
+from app.websocket import manager
 from app.services.workspace_service import WorkspaceService
 
 logger = logging.getLogger("teamos.api.workspace")
@@ -139,3 +146,35 @@ def get_workspace_members(workspace_id: str, context: WorkspaceContext = Depends
     if members is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Workspace with ID '{workspace_id}' not found.")
     return members
+
+
+@router.patch("/{workspace_id}", response_model=WorkspaceResponse)
+async def update_workspace(
+    workspace_id: str,
+    payload: WorkspaceUpdate,
+    principal: Principal = Depends(get_principal),
+):
+    """Renames a workspace or changes its description. Owner or admin only, and audited."""
+    _require_admin(workspace_id, principal)
+    workspace = db.workspaces.get(workspace_id)
+    if workspace is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found")
+
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    if not changes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nothing to change")
+
+    for field, value in changes.items():
+        workspace[field] = value
+    from app.db import persistence
+
+    persistence.save_workspace(workspace)
+    audit_log.record(
+        "workspace.updated",
+        workspace_id=workspace_id,
+        actor=principal.user_id,
+        target=workspace_id,
+        fields=sorted(changes),
+    )
+    await manager.broadcast_all(workspace_id, "WORKSPACE_UPDATED", workspace)
+    return workspace

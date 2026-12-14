@@ -135,3 +135,10 @@ The onboarding card was captured from the real extension on a fresh profile at 4
 the three numbered steps wrap cleanly, the Got it button sits left-aligned under them, and the
 dashboard below is not pushed out of place. Dismissal and the reload after it were checked in the
 same run.
+
+## Side panel, workspace settings, 14 December 2026
+
+The Team tab with the settings block was captured from the real extension at 430x880 after a rename
+through the UI: the name input holds the new value, Save sits below it, and "Saved" appears beside
+it. The member cards above show the signed-in account with its You badge, which is the identity fix
+rather than a coincidence.
