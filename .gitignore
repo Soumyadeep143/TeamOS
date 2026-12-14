@@ -96,3 +96,7 @@ pnpm-debug.log*
 # Antigravity / Gemini Workspace Cache (local agent state)
 # -----------------------------------------------------------------------------
 .gemini/
+
+# Vercel CLI state: `vercel link` writes project.json here and `vercel pull`/`vercel build`
+# write the local output tree. Neither belongs in a commit.
+.vercel/
