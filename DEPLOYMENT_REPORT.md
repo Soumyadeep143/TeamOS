@@ -201,8 +201,39 @@ Result against the artifacts built on 14 December:
     apps/extension/build/chrome-mv3-prod:    6 text files scanned, 0 credential-shaped
     PASS: 9 files scanned, no credential-shaped value in any artifact
 
+Patterns cover Google, OpenAI, Anthropic, GitHub, AWS, Slack, JWTs, private-key blocks, a Supabase
+`service_role` string, a Postgres URI carrying a password, a `VERCEL_OIDC_TOKEN`, and an env-shaped
+`NAME=value` line.
+
 The check has a control, because a scan that has never failed is not evidence: planting a Google-key
-shaped value in a scratch artifact makes it exit non-zero and name the file and line.
+shaped value in a scratch artifact makes it exit non-zero and name the file and line, and a second
+planted copy carrying an Anthropic key, a Postgres URI with a password and an env-shaped assignment
+reports 3 matches by pattern and exits 1.
+
+### Build-time-public variables
+
+The check above reads the artifact. The complementary check reads the source, because a public
+prefix is a promise to the bundler: `VITE_`, `REACT_APP_`, `NEXT_PUBLIC_` and, in this project,
+`PLASMO_PUBLIC_` all mean "inline this into client code". The name is the whole risk surface, so
+`check_deployment_artifact.py --public-vars .` lists every public-prefixed name the source uses and
+says what the env files give it.
+
+Result on 14 December: 5 public variables named, 0 with a credential-shaped value.
+
+    PLASMO_PUBLIC_SUPABASE_URL               empty in every env file
+    PLASMO_PUBLIC_SUPABASE_PUBLISHABLE_KEY   empty in every env file
+    PLASMO_PUBLIC_SUPABASE_ANON_KEY          no value in any env file
+    PLASMO_PUBLIC_API_BASE_URL               no value in any env file
+    PLASMO_PUBLIC_WS_BASE_URL                no value in any env file
+
+The landing names no public variable at all, so nothing about it is inlined at build time; the only
+environment-shaped string in its bundle is the `http://localhost:8000` default quoted inside a
+documentation paragraph.
+
+The production environment is empty as well: the Vercel project has 0 environment variables and a
+hidden-production count of 0, so there is no build-time value to inline and nothing to leak. The
+extension artifact on disk was built without the `PLASMO_PUBLIC_` values, so its Supabase URL and
+key compile to empty strings; a build that signs in needs them set, which `.env.example` documents.
 
 Two honest notes:
 

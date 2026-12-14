@@ -22,6 +22,7 @@ TEXT_SUFFIXES = {".js", ".mjs", ".cjs", ".html", ".css", ".json", ".map", ".txt"
 PATTERNS = {
     "google api key": re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
     "openai key": re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    "anthropic key": re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"),
     "github token": re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
     "aws access key": re.compile(r"AKIA[0-9A-Z]{16}"),
     "supabase service key": re.compile(r"service_role"),
@@ -29,6 +30,12 @@ PATTERNS = {
     "private key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     "slack token": re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
     "vercel oidc token": re.compile(r"VERCEL_OIDC_TOKEN"),
+    "postgres uri with a password": re.compile(
+        r"postgres(?:ql)?://[^\s\"'`]+:[^\s\"'`@]+@(?!localhost|127\.0\.0\.1|db:|postgres:)"
+    ),
+    "env-shaped assignment": re.compile(
+        r"(?:[A-Z][A-Z0-9_]{2,})\s*[:=]\s*[\"']?[A-Za-z0-9_\-]{24,}[\"']?"
+    ),
 }
 
 PLACEHOLDER = re.compile(
@@ -60,7 +67,72 @@ def scan(root: Path) -> tuple[int, list[tuple[str, str, int]]]:
     return scanned, hits
 
 
+PUBLIC_PREFIXES = ("VITE_", "REACT_APP_", "NEXT_PUBLIC_", "PLASMO_PUBLIC_", "PUBLIC_")
+SOURCE_SUFFIXES = TEXT_SUFFIXES | {".md", ".yml", ".yaml"}
+
+
+def public_variables(root: Path) -> dict[str, set[str]]:
+    """Every build-time-public variable the source names, and every value an env file gives it.
+
+    A public prefix is a promise to the bundler: inline this into client code. So the name is the
+    whole risk surface. This lists the names, then reads the env files that supply them and reports
+    whether any supplied value is credential-shaped.
+    """
+    names: dict[str, set[str]] = {}
+    name_re = re.compile(r"\b((?:%s)[A-Z0-9_]+)\b" % "|".join(PUBLIC_PREFIXES))
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in SOURCE_SUFFIXES:
+            continue
+        if any(part in {"node_modules", "dist", "build", ".git"} for part in path.parts):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for match in name_re.finditer(text):
+            names.setdefault(match.group(1), set()).add(str(path.relative_to(root)))
+
+    values: dict[str, set[str]] = {}
+    for env_file in sorted(root.rglob(".env*")):
+        if any(part in {"node_modules", "dist", "build", ".git"} for part in env_file.parts):
+            continue
+        for line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if "=" not in line or line.strip().startswith("#"):
+                continue
+            key, _, val = line.partition("=")
+            key = key.strip()
+            if key in names:
+                values.setdefault(key, set()).add(val.strip())
+    return names, values
+
+
+def check_public_variables(root: Path) -> int:
+    names, values = public_variables(root)
+    if not names:
+        print("public variables: none named in source (no VITE_, REACT_APP_, NEXT_PUBLIC_, PLASMO_PUBLIC_)")
+        return 0
+    bad = 0
+    for name in sorted(names):
+        supplied = values.get(name, set())
+        verdict = "no value in any env file"
+        for val in supplied:
+            if not val:
+                verdict = "empty in every env file"
+            elif PLACEHOLDER.search(val):
+                verdict = "placeholder value"
+            elif any(p.search(val) for p in PATTERNS.values()):
+                verdict = "CREDENTIAL-SHAPED VALUE"
+                bad += 1
+            else:
+                verdict = "non-empty, not credential-shaped"
+        print(f"  {name}: {verdict}  (named in {len(names[name])} files)")
+    print(f"public variables: {len(names)} named, {bad} with a credential-shaped value")
+    return 1 if bad else 0
+
+
 def main(roots: list[str]) -> int:
+    if roots and roots[0] == "--public-vars":
+        return check_public_variables(Path(roots[1] if len(roots) > 1 else "."))
     if not roots:
         print("usage: check_deployment_artifact.py <artifact-dir> [...]")
         return 2
