@@ -44,6 +44,16 @@ if [ "$UNPUSHED" -gt 0 ]; then
   TARGET_SHA=$(git rev-parse origin/main)
   echo "mode=push target=$TARGET_SHA"
   echo "$PUSH_OUT" | tail -2
+  # A refused push leaves a commit status behind within seconds, so read that rather than waiting for a
+  # deployment record that will never be created.
+  sleep 8
+  STATUS=$(curl -s -u "$GH_USER:$GH_PASS" \
+    "https://api.github.com/repos/Soumyadeep143/TeamOS/commits/$TARGET_SHA/status" \
+    | jq -r '.statuses[0].description // ""')
+  echo "commit status: ${STATUS:-none yet}"
+  case "$STATUS" in
+    *"rate limited"*) echo "refused"; exit 0 ;;
+  esac
 else
   MODE=api
   TARGET_SHA=$ORIGIN_SHA
