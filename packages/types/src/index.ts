@@ -75,12 +75,17 @@ export interface Task {
   status: TaskStatus;
   progress: number;
   checklist: ChecklistItem[];
+  /** ISO date, YYYY-MM-DD, or null when none was set. */
+  due_date?: string | null;
+  /** Computed by the backend from the due date and the status. Never sent by the client. */
+  overdue?: boolean;
 }
 
 export interface TaskCreate {
   title: string;
   assignee?: string;
   checklist?: ChecklistItem[];
+  due_date?: string | null;
 }
 
 export interface TaskUpdate {
@@ -88,6 +93,7 @@ export interface TaskUpdate {
   assignee?: string;
   status?: TaskStatus;
   progress?: number;
+  due_date?: string | null;
   checklist?: ChecklistItem[];
 }
 

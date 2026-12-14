@@ -68,3 +68,7 @@ is not claimed here.
 | POST | `/workspace/join` | authenticated | Now takes an invitation token. A workspace id is refused; it used to be the way in |
 
 That makes 26 REST routes. A workspace id is no longer a credential anywhere in the API.
+
+`POST /task/` and `PATCH /task/{task_id}` accept `due_date` as `YYYY-MM-DD`, or an empty string
+to clear it, and reject a date that is not a real calendar day. Every task response carries
+`due_date` and a computed `overdue` flag; `overdue` is derived, never stored.

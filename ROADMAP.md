@@ -101,6 +101,9 @@ Workspace creation, member roles and team invitations are done in the API and co
 Invitations were a security fix as much as a feature: the join route treated the invite code as
 the workspace id, so anyone who knew an id could join that workspace (see SECURITY_REVIEW.md).
 
-Still open in P1, in the order I would take them: task due dates, comments and activity history,
-saved collections, workspace settings, per-resource permissions on shared items, better duplicate
-detection explanations, and extension onboarding.
+Task due dates are done as of 14 December: the field, the computed overdue flag, a migration, a
+signed-off panel row, and a layout fix found by screenshot at 430 and 360.
+
+Still open in P1, in the order I would take them: comments and activity history, saved collections,
+workspace settings, per-resource permissions on shared items, better duplicate detection
+explanations, and extension onboarding.

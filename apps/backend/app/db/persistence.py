@@ -98,6 +98,7 @@ def save_task(task: Dict[str, Any]) -> None:
         row.status = task.get("status") or "todo"
         row.progress = int(task.get("progress") or 0)
         row.checklist = list(task.get("checklist") or [])
+        row.due_date = task.get("due_date") or None
         row.created_at = _as_datetime(task.get("created_at"))
 
 
@@ -205,6 +206,7 @@ def load_into(store: MemoryStore) -> int:
                 "status": row.status,
                 "progress": row.progress,
                 "checklist": list(row.checklist or []),
+                "due_date": getattr(row, "due_date", None),
                 "created_at": row.created_at,
             }
 

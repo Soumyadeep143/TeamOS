@@ -69,6 +69,8 @@ class Task(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="todo")
     progress: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     checklist: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    # ISO date, YYYY-MM-DD. A timestamp would pick a timezone on the user's behalf.
+    due_date: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 

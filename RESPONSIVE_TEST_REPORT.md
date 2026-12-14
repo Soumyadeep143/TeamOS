@@ -99,3 +99,14 @@ the six 24x24 checkboxes, each inside a 44px label that is the real click target
 **Not yet live.** The fix is committed but not deployed: the Vercel deployment allowance is exhausted
 again, so production still serves `e5eeae8`. Until a build lands the harness will keep reporting the
 first table, correctly.
+
+## Side panel, task due dates, 14 December 2026
+
+The Tasks view was captured from the real unpacked extension at 430x880 and 360x800, with an
+overdue task, one due today and one due later. Both widths were inspected as images, not inferred
+from the DOM.
+
+The first attempt overflowed: the create row put the title input, the date input and the Create
+button on one line, which pushed the button past the right edge at 430 and produced a horizontal
+scrollbar. The row was split into two and re-captured; at 360 the date input and button still fit
+side by side with the task rows and the red "Was due" pill intact.

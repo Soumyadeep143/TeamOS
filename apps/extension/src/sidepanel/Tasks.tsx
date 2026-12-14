@@ -5,10 +5,30 @@ import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
 const TASK_EVENTS = new Set(["TASK_CREATED", "TASK_UPDATED", "TASK_COMPLETED", "PROGRESS_UPDATED"]);
 
+/**
+ * Due dates arrive as plain ISO dates, not timestamps, because "due Thursday" means the
+ * whole of Thursday wherever you are reading it. "Today" and "tomorrow" are spelled out
+ * since those are what people actually scan for.
+ */
+export function formatDueDate(dueDate: string): string {
+  const [year, month, day] = dueDate.split("-").map(Number);
+  const due = new Date(year, month - 1, day);
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const days = Math.round((due.getTime() - startOfToday.getTime()) / 86400000);
+
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  if (days === -1) return "Due yesterday";
+  const label = due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return days < 0 ? `Was due ${label}` : `Due ${label}`;
+}
+
 export function Tasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
 
   const fetchTasks = useCallback(async () => {
@@ -40,8 +60,15 @@ export function Tasks() {
     if (!newTaskTitle.trim()) return;
 
     try {
-      await createTask({ title: newTaskTitle, assignee: "user-1", checklist: [] });
+      await createTask({
+        title: newTaskTitle,
+        assignee: "user-1",
+        checklist: [],
+        // Empty means no date, which is different from "due today".
+        due_date: newTaskDueDate || null
+      });
       setNewTaskTitle("");
+      setNewTaskDueDate("");
       fetchTasks();
     } catch (error) {
       console.error("Error creating task:", error);
@@ -115,15 +142,17 @@ export function Tasks() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      {/* Create Task Form */}
-      <form onSubmit={handleCreateTask} style={{ display: "flex", gap: "8px" }}>
+      {/* Create Task Form: title on its own row, date and button below, so nothing
+          overflows a 430px panel or a narrower one. */}
+      <form onSubmit={handleCreateTask} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <input
           type="text"
           value={newTaskTitle}
           onChange={(e) => setNewTaskTitle(e.target.value)}
           placeholder="Add new task title..."
           style={{
-            flex: 1,
+            width: "100%",
+            boxSizing: "border-box",
             backgroundColor: "#1e293b",
             color: "white",
             border: "1px solid #334155",
@@ -132,20 +161,40 @@ export function Tasks() {
             fontSize: "13px"
           }}
         />
-        <button
-          type="submit"
-          style={{
-            backgroundColor: "#3b82f6",
-            color: "white",
-            border: "none",
-            borderRadius: "6px",
-            padding: "8px 16px",
-            fontSize: "12px",
-            fontWeight: 600,
-            cursor: "pointer"
-          }}>
-          Create
-        </button>
+        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <input
+            type="date"
+            value={newTaskDueDate}
+            onChange={(e) => setNewTaskDueDate(e.target.value)}
+            aria-label="Due date for the new task"
+            style={{
+              flex: "1 1 auto",
+              minWidth: 0,
+              backgroundColor: "#1e293b",
+              color: "#e2e8f0",
+              border: "1px solid #334155",
+              borderRadius: "6px",
+              padding: "8px 10px",
+              fontSize: "12px",
+              colorScheme: "dark"
+            }}
+          />
+          <button
+            type="submit"
+            style={{
+              flex: "0 0 auto",
+              backgroundColor: "#3b82f6",
+              color: "white",
+              border: "none",
+              borderRadius: "6px",
+              padding: "8px 16px",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: "pointer"
+            }}>
+            Create
+          </button>
+        </div>
       </form>
 
       {/* Task List */}
@@ -183,12 +232,29 @@ export function Tasks() {
                   <span style={{ fontSize: "14px", fontWeight: 600, color: "#f8fafc" }}>{task.title}</span>
                   <span style={{ fontSize: "12px", fontWeight: 700, color: "#3b82f6" }}>{task.progress}%</span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                   <span style={{ fontSize: "11px", color: currentStatusColor }}>
                     ● {task.status.toUpperCase()}
                   </span>
-                  <span style={{ fontSize: "11px", color: "#64748b" }}>
-                    {task.checklist.length} items
+                  <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    {task.due_date ? (
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: task.overdue ? 700 : 500,
+                          color: task.overdue ? "#fca5a5" : "#94a3b8",
+                          backgroundColor: task.overdue ? "rgba(239,68,68,0.12)" : "transparent",
+                          border: task.overdue ? "1px solid rgba(239,68,68,0.4)" : "1px solid transparent",
+                          borderRadius: "999px",
+                          padding: task.overdue ? "1px 8px" : "1px 0"
+                        }}
+                        title={task.overdue ? "Past its due date and not completed" : undefined}>
+                        {formatDueDate(task.due_date)}
+                      </span>
+                    ) : null}
+                    <span style={{ fontSize: "11px", color: "#64748b" }}>
+                      {task.checklist.length} items
+                    </span>
                   </span>
                 </div>
                 {/* Progress bar */}

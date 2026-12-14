@@ -1,8 +1,16 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Dict, Any, List, Optional
 from app.core.store import db
 from app.schemas.task import TaskCreate, TaskUpdate
+
+
+def with_overdue(task: Dict[str, Any]) -> Dict[str, Any]:
+    """A copy of the task with `overdue` computed, so no caller has to remember to."""
+    enriched = dict(task)
+    due = task.get("due_date")
+    enriched["overdue"] = bool(due) and task.get("status") != "completed" and due < date.today().isoformat()
+    return enriched
 
 
 class TaskService:
@@ -28,21 +36,24 @@ class TaskService:
             "status": status,
             "progress": progress,
             "checklist": [{"title": item.title, "completed": item.completed} for item in task_in.checklist],
+            "due_date": task_in.due_date or None,
         }
         db.tasks[task_id] = new_task
         from app.db import persistence
 
         persistence.save_task(new_task)
-        return new_task
+        return with_overdue(new_task)
 
     def get_task(self, task_id: str, workspace_id: str) -> Optional[Dict[str, Any]]:
         task = db.tasks.get(task_id)
         if task is None or task["workspace_id"] != workspace_id:
             return None
-        return task
+        return with_overdue(task)
 
     def list_tasks(self, workspace_id: str) -> List[Dict[str, Any]]:
-        return [t for t in db.tasks.values() if t["workspace_id"] == workspace_id]
+        return [
+            with_overdue(t) for t in db.tasks.values() if t["workspace_id"] == workspace_id
+        ]
 
     def update_task(self, task_id: str, task_in: TaskUpdate, workspace_id: str) -> Optional[Dict[str, Any]]:
         task = self.get_task(task_id, workspace_id)
@@ -55,6 +66,16 @@ class TaskService:
             task["assignee"] = task_in.assignee
         if task_in.checklist is not None:
             task["checklist"] = [{"title": item.title, "completed": item.completed} for item in task_in.checklist]
+        if task_in.due_date is not None:
+            # An empty string clears the date; a value must be a real calendar date.
+            if task_in.due_date == "":
+                task["due_date"] = None
+            else:
+                try:
+                    date.fromisoformat(task_in.due_date)
+                except ValueError as exc:
+                    raise ValueError("due_date must be a real date in YYYY-MM-DD form") from exc
+                task["due_date"] = task_in.due_date
 
         if task["checklist"]:
             total = len(task["checklist"])
@@ -76,4 +97,4 @@ class TaskService:
         from app.db import persistence
 
         persistence.save_task(task)
-        return task
+        return with_overdue(task)

@@ -100,3 +100,20 @@ notifications, attachments; row level security keyed on the JWT subject; migrati
    on retention expiry, proven by test.
 5. The panel cannot load workspace data without a session, and says so when it has none.
 6. Every screenshot on the landing page comes from the built extension.
+
+## Task due dates, 14 December 2026
+
+A task can carry a due date, and the panel says which date in the words people scan for:
+"Due today", "Due tomorrow", "Due Dec 17", and for a date that has passed, "Was due Dec 12"
+in a red pill. Overdue is computed by the backend from the date and the status, never stored,
+so it cannot go stale or disagree between two clients.
+
+The date is a plain ISO date, not a timestamp. "Due Thursday" means the whole of Thursday in
+the reader's own timezone, and a timestamp would silently pick one for them. A date that is
+not a real calendar day, such as 2027-02-30, is refused rather than accepted for its shape.
+An empty value clears the date, which is different from "due today" and different from "no
+date set" being read as overdue.
+
+The first layout of the create row overflowed a 430px panel: the title input, the date input
+and the button on one line pushed the button off the edge and produced a horizontal scrollbar.
+It is now two rows, verified by screenshot at 430 and 360.

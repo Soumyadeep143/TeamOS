@@ -10,6 +10,8 @@ import type {
   ProgressSummary,
   SharedContext,
   Task,
+  TaskCreate,
+  TaskUpdate,
   TimelineEvent,
   Workspace,
   WorkspaceEvent,
@@ -73,13 +75,11 @@ export const searchContext = (query: string) =>
 // Tasks
 export const listTasks = () => request<Task[]>("/task/");
 
-export const createTask = (payload: { title: string; assignee?: string; checklist?: ChecklistItem[] }) =>
+export const createTask = (payload: TaskCreate) =>
   request<Task>("/task/", { method: "POST", body: JSON.stringify(payload) });
 
-export const updateTask = (
-  taskId: string,
-  payload: Partial<{ title: string; assignee: string; status: string; progress: number; checklist: ChecklistItem[] }>
-) => request<Task>(`/task/${taskId}`, { method: "PATCH", body: JSON.stringify(payload) });
+export const updateTask = (taskId: string, payload: TaskUpdate) =>
+  request<Task>(`/task/${taskId}`, { method: "PATCH", body: JSON.stringify(payload) });
 
 // Progress / timeline
 export const getProgress = () => request<ProgressSummary>("/progress/");

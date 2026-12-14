@@ -119,6 +119,9 @@ class MemoryStore:
                 {"title": "Implement database migrations", "completed": False},
                 {"title": "Hook up live websockets", "completed": False},
             ],
+            # The seeded task carries the column every task has, so the store and the
+            # schema cannot drift apart without a test noticing.
+            "due_date": None,
         }
 
         ctx1_id = "ctx-1"

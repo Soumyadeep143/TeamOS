@@ -101,6 +101,8 @@ def test_the_chain_applies_on_a_temporary_database(monkeypatch, tmp_path):
     engine = create_engine(url)
     with engine.connect() as connection:
         version = connection.execute(text("select version_num from alembic_version")).scalar_one()
-    assert version == "0002_row_level_security"
+    # The head moves as migrations are added; what this test is about is that the chain
+    # applies on a fresh database and the tables are there.
+    assert version == "0003_task_due_date"
     assert "attachments" in inspect(engine).get_table_names()
     engine.dispose()
