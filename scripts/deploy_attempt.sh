@@ -61,12 +61,14 @@ else
   POSTED=$(curl -s -X POST "https://api.vercel.com/v13/deployments?teamId=$TEAM" \
     -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
     -d "{\"name\":\"$NAME\",\"project\":\"$PROJECT\",\"target\":\"production\",\"gitSource\":{\"type\":\"github\",\"repoId\":$REPO_ID,\"ref\":\"main\",\"sha\":\"$TARGET_SHA\"}}" \
-    -w '\nHTTP %{http_code}')
-  echo "post returned: $(printf '%s' "$POSTED" | tail -1)"
-  echo "$POSTED" | jq -c '{uid, state, error: .error.message, code: .error.code}'
+    -w '\n%{http_code}')
+  HTTP=$(printf '%s' "$POSTED" | tail -1)
+  BODY=$(printf '%s' "$POSTED" | sed '$d')
+  echo "post returned HTTP $HTTP"
+  printf '%s' "$BODY" | jq -c '{uid, state, error: .error.message, code: .error.code}'
   # A refusal is the answer and it arrives immediately; waiting for a build that was
   # never created only holds the call open.
-  if echo "$POSTED" | jq -e '.error.code? // empty' >/dev/null 2>&1; then
+  if printf '%s' "$BODY" | jq -e '.error.code? // empty' >/dev/null 2>&1; then
     echo "refused"
     exit 0
   fi
