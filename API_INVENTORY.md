@@ -120,3 +120,18 @@ collection is not a shared resource. Saving an item you cannot see is refused, s
 cannot be used to read past a visibility rule. Migration `0007` creates the table.
 
 That makes 35 REST routes.
+
+## API keys, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| POST | `/workspace/{workspace_id}/api-keys` | owner or admin in that workspace | Body `{"name", "scopes": ["read"|"write"]}`. Returns the secret once; only its hash is stored. Audited |
+| GET | `/workspace/{workspace_id}/api-keys` | owner or admin | Key id, name, prefix, scopes, creator, created, last used, revoked. Never the secret or the hash |
+| DELETE | `/workspace/{workspace_id}/api-keys/{key_id}` | owner or admin | Revokes by timestamp; the record survives. Audited |
+
+A key is presented as `Authorization: Bearer tk_<prefix>_<secret>` and resolves inside the same auth
+path as a token, so every existing route authorises a key the same way it authorises a person. The
+workspace is fixed by the key rather than by `X-Workspace-Id`. Writes require the `write` scope; a key
+whose creator has left the workspace is read-only. Rate limit 120 requests a minute per key per worker.
+
+That makes 38 REST routes.

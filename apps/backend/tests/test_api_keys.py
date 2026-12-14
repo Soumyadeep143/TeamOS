@@ -114,3 +114,33 @@ def test_creation_and_revocation_are_audited(client):
     actions = [record.action for record in audit_log.recent(DEMO)]
     assert "api_key.created" in actions
     assert "api_key.revoked" in actions
+
+
+def test_a_key_survives_its_creator_leaving_but_cannot_write(client):
+    """Degradation, not deletion: an orphaned key still reads and is refused on write.
+
+    The refusal is the scope message, not a membership error, so a script sees a stable
+    answer rather than one that depends on why its owner is gone.
+    """
+    admin_headers = ws_headers("user-admin")
+    created_ws = client.post("/workspace/create", headers=admin_headers, json={"name": "Key home", "description": "x"})
+    workspace_id = created_ws.json()["workspace_id"]
+
+    key = client.post(
+        f"/workspace/{workspace_id}/api-keys",
+        headers=admin_headers,
+        json={"name": "Q1 dashboard", "scopes": ["read", "write"]},
+    ).json()
+    assert client.get("/context/feed", headers={**ws_headers("user-admin"), "X-Workspace-Id": workspace_id}).status_code == 200
+
+    # The creator is removed from the workspace.
+    db.memberships[workspace_id].pop("user-admin")
+
+    key_headers = {"Authorization": f"Bearer {key['key']}", "X-Workspace-Id": workspace_id}
+    assert client.get("/context/feed", headers=key_headers).status_code == 200
+
+    refused = client.post(
+        "/context/share", headers=key_headers, json={"type": "page", "title": "From an orphaned key"}
+    )
+    assert refused.status_code == 403
+    assert refused.json()["detail"] == "This API key has the read scope only"

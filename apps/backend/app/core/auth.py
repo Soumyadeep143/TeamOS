@@ -213,17 +213,21 @@ def _workspace_for_api_key(request: Request, principal: Principal, requested: Op
             detail="This API key is not valid for that workspace",
         )
     method = request.method
-    if method in WRITE_METHODS and "write" not in principal.claims.get("scopes", []):
+    scopes = principal.claims.get("scopes", [])
+    creator_role = db.role_for(key_workspace, principal.claims.get("created_by") or "")
+
+    # A key whose creator is no longer a member keeps reading and loses the ability to change
+    # anything. It is reported as read-only rather than as a membership failure, so a script
+    # does not have to interpret the difference between "you lost a scope" and "your owner left".
+    read_only = "write" not in scopes or creator_role is None
+    if method in WRITE_METHODS and read_only:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This API key has the read scope only",
         )
-    role = db.role_for(key_workspace, principal.claims.get("created_by") or "")
-    if role is None:
-        # The person who minted the key has left, or lost membership: the key still reads,
-        # but it must not inherit admin rights from a membership that no longer exists.
-        role = "member"
-    if "write" not in principal.claims.get("scopes", []):
+
+    role = creator_role or "member"
+    if read_only:
         role = "member"
     return WorkspaceContext(workspace_id=key_workspace, principal=principal, role=role)
 

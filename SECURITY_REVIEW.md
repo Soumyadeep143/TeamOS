@@ -251,3 +251,28 @@ column, so the chain failed on Postgres and passed on SQLite. Shortened, and the
 
 Saving an item the caller cannot see is refused, so a collection cannot become a way around the
 visibility rule added earlier tonight.
+
+## API keys, 14 December 2026
+
+A key belongs to a workspace with its creator recorded, and only a SHA-256 hash of the secret is
+stored: a leaked row gives a prefix and a hash, not a credential. The plaintext is returned once and
+never appears in a log, an audit record or a list response.
+
+Three properties worth naming because they are what goes wrong elsewhere:
+
+- **The workspace comes from the key, not from the request.** A key presented with another
+  workspace's id is refused, with the same message whether that workspace exists, so ids are not
+  confirmed by a key.
+- **Writes need the write scope, checked at one choke point** on the request method rather than in
+  each route, and a key can never mint another key, so a leaked key cannot escalate.
+- **An orphaned key degrades to read-only.** If the person who minted it has left the workspace, the
+  key still reads and every write is refused with the read-only message rather than a membership
+  error. Deleting the key instead would break integrations silently; this way the first write fails
+  loudly and the fix is a new key.
+
+Rate limiting is 120 requests a minute **per key, per worker**. That is a documented approximation,
+not a global limit: four workers allow four times as much. Counting in the database would be exact
+and would put a write on every read, which is the worse trade at this size.
+
+Migration `0010` gives the table admin-only row level security and revokes `anon`; the coverage test
+refused to let it ship without that. Eleven tests, including the orphaned-key degradation.
