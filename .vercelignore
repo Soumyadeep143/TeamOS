@@ -1,0 +1,39 @@
+# Vercel packages every file a function could reach into the function bundle. TeamOS deploys the
+# landing as static files and the backend elsewhere, so nothing here should be in a bundle; this
+# list is insurance for the day a function or server-side route is added.
+
+# Environment files of every shape. Only the template is tracked and it holds placeholders, but a
+# real .env must never travel in a bundle because the deploy succeeding would hide it.
+.env
+.env.*
+*.env
+!.env.example
+**/.env
+**/.env.*
+
+# Caches and build leftovers
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+*.pyc
+.ruff_cache/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.tsbuildinfo
+
+# Tests and fixtures: useful to us, never to a runtime
+**/tests/
+**/test/
+**/fixtures/
+**/*.test.ts
+**/*.test.tsx
+**/tests/**/*.py
+
+# Local runtime state
+var/
+**/var/
+*.log
+.pnpm-store/
