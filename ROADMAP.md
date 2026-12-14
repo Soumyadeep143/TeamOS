@@ -113,5 +113,6 @@ duplicate says what it matched, how similar, and that it is a similarity check r
 Per-resource permissions on shared items are done as of 14 December: `visibility` on every item,
 enforced in the feed and the search, with an author control in the panel.
 
-Still open in P1, in the order I would take them: saved collections, workspace settings, and
-extension onboarding.
+Extension onboarding is done as of 14 December: three first-run steps, dismissed once and remembered.
+
+Still open in P1, in the order I would take them: saved collections and workspace settings.

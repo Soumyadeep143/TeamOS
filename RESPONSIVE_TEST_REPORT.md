@@ -128,3 +128,10 @@ right, the caveat wraps to two lines, and nothing overflows. Not captured at 360
 The Feed tab with one private item and two workspace items was captured from the real extension at
 430x880 and inspected: the private row carries an amber pill and a "Share with workspace" control,
 the others carry "Make private", the notice sits under the share box, and nothing overflows.
+
+## Side panel, first-run onboarding, 14 December 2026
+
+The onboarding card was captured from the real extension on a fresh profile at 430x880 and inspected:
+the three numbered steps wrap cleanly, the Got it button sits left-aligned under them, and the
+dashboard below is not pushed out of place. Dismissal and the reload after it were checked in the
+same run.

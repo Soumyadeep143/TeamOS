@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { getContextFeed, getProgress, getWorkspace, listMembers, listNotifications, markNotificationRead } from "@teamos/sdk";
 import type { Notification, ProgressSummary, SharedContext, Workspace } from "@teamos/types";
 import { duplicateExplanation, notificationTitle } from "../duplicates";
+import { ONBOARDING_KEY, ONBOARDING_STEPS, shouldShowOnboarding } from "../onboarding";
 import { DEMO_WORKSPACE_ID, useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
 const REFRESH_EVENTS = new Set([
@@ -16,6 +17,7 @@ export function Dashboard() {
   const [onlineCount, setOnlineCount] = useState(0);
   const [recentDiscoveries, setRecentDiscoveries] = useState<SharedContext[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const fetchOverview = useCallback(async () => {
@@ -50,6 +52,15 @@ export function Dashboard() {
     return () => clearInterval(interval);
   }, [fetchOverview]);
 
+  useEffect(() => {
+    chrome.storage.local.get(ONBOARDING_KEY).then((stored) => setShowOnboarding(shouldShowOnboarding(stored)));
+  }, []);
+
+  const dismissOnboarding = async () => {
+    setShowOnboarding(false);
+    await chrome.storage.local.set({ [ONBOARDING_KEY]: true });
+  };
+
   const dismiss = async (notificationId: string) => {
     try {
       await markNotificationRead(notificationId);
@@ -80,6 +91,43 @@ export function Dashboard() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      {showOnboarding ? (
+        <div
+          style={{
+            backgroundColor: "#0f172a",
+            border: "1px solid #38bdf8",
+            borderRadius: "8px",
+            padding: "12px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "8px"
+          }}>
+          <div style={{ fontSize: "13px", fontWeight: 700, color: "#f8fafc" }}>Welcome to TeamOS</div>
+          <ol style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "6px" }}>
+            {ONBOARDING_STEPS.map((step) => (
+              <li key={step.title} style={{ fontSize: "12px", color: "#cbd5e1", lineHeight: 1.45 }}>
+                <span style={{ fontWeight: 600, color: "#e2e8f0" }}>{step.title}.</span> {step.detail}
+              </li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            onClick={dismissOnboarding}
+            style={{
+              alignSelf: "flex-start",
+              backgroundColor: "#3b82f6",
+              color: "white",
+              border: "none",
+              borderRadius: "6px",
+              padding: "6px 12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: "pointer"
+            }}>
+            Got it
+          </button>
+        </div>
+      ) : null}
       <div>
         <div style={{ fontSize: "16px", fontWeight: 700, color: "#f8fafc" }}>{workspace?.name ?? "Workspace"}</div>
         <div style={{ fontSize: "12px", color: "#94a3b8" }}>{workspace?.description}</div>

@@ -165,3 +165,17 @@ that nothing leaks.
 
 Verified in the real extension: two items shared, one made private from the Feed tab, the pill and
 the notice appearing, and the backend logging the PATCH. Screenshot at 430.
+
+## Extension onboarding, 14 December 2026
+
+A first run used to open on a dashboard of numbers with no explanation of what any of it was for,
+which is the state in which someone closes a tool and does not come back. The Home tab now opens
+with three steps in the order that makes the product make sense: keep the panel open, share what you
+are reading, bring a teammate in. Each says what to do and where.
+
+Dismissing it writes a single flag to `chrome.storage.local` and the card does not return, including
+across reloads. Only an explicit `true` counts as dismissed: a string "true" or an unrelated key
+shows the card again, so a storage mishap errs towards explaining rather than towards silence.
+
+Verified in the real extension: a fresh profile shows the card, "Got it" stores the flag, and a
+reload after that shows the dashboard without it.
