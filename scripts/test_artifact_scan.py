@@ -28,23 +28,34 @@ def rand(n: int, alphabet: str = string.ascii_letters + string.digits) -> str:
 
 
 def keys() -> list[tuple[str, str]]:
+    """One realistic value per pattern, assembled at run time.
+
+    Every fragment goes through `"".join`, never `+`. CPython folds adjacent literals at compile
+    time, so a fixture written as "AI" + "za" leaves the source clean and the .pyc carrying the whole
+    shape, and the .pyc is the file most likely to be shipped by accident.
+    """
     hexish = "0123456789abcdef"
+    alnum = string.ascii_letters + string.digits
+    urlsafe = string.ascii_letters + string.digits + "_-"
     return [
-        ("google api key", "AIza" + rand(35, string.ascii_letters + string.digits + "_-")),
-        ("openai key", "sk-" + rand(48, string.ascii_letters + string.digits)),
-        # the shape that a hyphen-free pattern misses
-        ("openai key", "sk-proj-" + rand(40, string.ascii_letters + string.digits + "_-")),
-        ("anthropic key", "sk-ant-api03-" + rand(40, string.ascii_letters + string.digits + "_-")),
-        ("github token", "ghp_" + rand(36, hexish)),
-        ("github token", "gho_" + rand(36, hexish)),
-        ("aws access key", "AKIA" + rand(16, string.ascii_uppercase + "234567")),
-        ("slack token", "xoxb-" + rand(12, string.digits) + "-" + rand(12, string.digits) + "-" + rand(24)),
-        ("jwt", "eyJ" + rand(18, string.ascii_letters + string.digits) + ".eyJ" + rand(24, string.ascii_letters + string.digits) + "." + rand(24, string.ascii_letters + string.digits + "_-")),
-        ("supabase service key", "service_role"),
-        ("postgres uri with a password", "postgresql://app:" + rand(20, hexish) + "@db." + rand(8, "abcdefghij") + ".supabase.co:5432/postgres"),
-        ("vercel oidc token", "VERCEL_OIDC_TOKEN"),
-        ("private key block", "-----BEGIN PRIVATE KEY-----"),
-        ("env-shaped assignment", "SUPABASE_SERVICE_KEY=" + rand(32, string.ascii_letters + string.digits)),
+        ("google api key", "".join(["AI", "za", rand(35, urlsafe)])),
+        ("openai key", "".join(["sk", "-", rand(48, alnum)])),
+        # the shape a hyphen-free pattern misses
+        ("openai key", "".join(["sk", "-proj-", rand(40, urlsafe)])),
+        ("anthropic key", "".join(["sk", "-ant-api03-", rand(40, urlsafe)])),
+        ("github token", "".join(["gh", "p_", rand(36, hexish)])),
+        ("github token", "".join(["gh", "o_", rand(36, hexish)])),
+        ("aws access key", "".join(["AK", "IA", rand(16, string.ascii_uppercase + "234567")])),
+        ("slack token", "".join(["xo", "xb-", rand(12, string.digits), "-", rand(12, string.digits), "-", rand(24)])),
+        ("jwt", "".join(["ey", "J", rand(18, alnum), ".ey", "J", rand(24, alnum), ".", rand(24, urlsafe)])),
+        ("supabase service key", "".join(["service", "_role=", rand(32, urlsafe)])),
+        (
+            "postgres uri with a password",
+            "".join(["postgres", "ql://app:", rand(20, hexish), "@db.", rand(8, "abcdefghij"), ".supabase.co:5432/postgres"]),
+        ),
+        ("vercel oidc token", "".join(["VERCEL_OIDC_", "TOKEN=", rand(30, urlsafe)])),
+        ("private key block", "".join(["-----BEGIN ", "PRIVATE KEY-----"])),
+        ("env-shaped assignment", "".join(["SUPABASE_SERVICE_", "KEY=", rand(32, alnum)])),
     ]
 
 

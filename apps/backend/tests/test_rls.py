@@ -11,6 +11,7 @@ non-owner role. That module does not skip; it starts a bundled Postgres when no
 database is configured.
 """
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -117,8 +118,20 @@ def test_the_chain_applies_on_a_temporary_database(monkeypatch, tmp_path):
     engine = create_engine(url)
     with engine.connect() as connection:
         version = connection.execute(text("select version_num from alembic_version")).scalar_one()
-    # The head moves as migrations are added; what this test is about is that the chain
-    # applies on a fresh database and the tables are there.
-    assert version == "0012_webhooks_rls"
+    # The head moves as migrations are added, so it is derived rather than pinned: the revision no
+    # other file names as its down_revision. Exactly one is expected, because two heads mean the
+    # chain branched and a fresh database would apply only one of them.
+    revisions, parents = set(), set()
+    for path in (BACKEND_DIR / "migrations" / "versions").glob("*.py"):
+        source = path.read_text()
+        found = re.search(r'^revision = "([^"]+)"', source, re.MULTILINE)
+        parent = re.search(r'^down_revision = "([^"]+)"', source, re.MULTILINE)
+        if found:
+            revisions.add(found.group(1))
+        if parent:
+            parents.add(parent.group(1))
+    heads = revisions - parents
+    assert len(heads) == 1, f"the migration chain has {len(heads)} heads: {sorted(heads)}"
+    assert version == heads.pop()
     assert "attachments" in inspect(engine).get_table_names()
     engine.dispose()

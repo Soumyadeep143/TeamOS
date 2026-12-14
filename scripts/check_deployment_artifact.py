@@ -17,7 +17,13 @@ import re
 import sys
 from pathlib import Path
 
-TEXT_SUFFIXES = {".js", ".mjs", ".cjs", ".html", ".css", ".json", ".map", ".txt", ".svg", ".ts", ".tsx"}
+# .pyc is here on purpose: CPython folds adjacent string literals at compile time, so a fixture built
+# as "AI" + "za" leaves the source clean and the bytecode carrying the whole shape. A scan that skips
+# bytecode would miss the one file most likely to hold a key.
+TEXT_SUFFIXES = {
+    ".js", ".mjs", ".cjs", ".html", ".css", ".json", ".map", ".txt", ".svg", ".ts", ".tsx",
+    ".py", ".pyc",
+}
 
 PATTERNS = {
     "google api key": re.compile(r"AIza[0-9A-Za-z_\-]{35}"),
@@ -25,11 +31,13 @@ PATTERNS = {
     "anthropic key": re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"),
     "github token": re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
     "aws access key": re.compile(r"AKIA[0-9A-Z]{16}"),
-    "supabase service key": re.compile(r"service_role"),
+    # A bare `service_role` is a role name, and `VERCEL_OIDC_TOKEN` is a variable name; neither is a
+    # credential. What matters is a name bound to a value, which is the shape a leaked env line takes.
+    "supabase service key": re.compile(r"service_role[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9_.\-]{20,}"),
     "jwt": re.compile(r"eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"),
     "private key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     "slack token": re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
-    "vercel oidc token": re.compile(r"VERCEL_OIDC_TOKEN"),
+    "vercel oidc token": re.compile(r"VERCEL_OIDC_TOKEN\s*=\s*\S{20,}"),
     "postgres uri with a password": re.compile(
         r"postgres(?:ql)?://[^\s\"'`]+:[^\s\"'`@]+@(?!localhost|127\.0\.0\.1|db:|postgres:)"
     ),
@@ -70,7 +78,9 @@ def scan(root: Path) -> tuple[int, list[tuple[str, str, int]]]:
     return scanned, hits
 
 
-PUBLIC_PREFIXES = ("VITE_", "REACT_APP_", "NEXT_PUBLIC_", "PLASMO_PUBLIC_", "PUBLIC_")
+# Framework prefixes only. A bare "PUBLIC_" was in this list and matched the name of this list, which
+# is how a check starts reporting itself.
+PUBLIC_PREFIXES = ("VITE_", "REACT_APP_", "NEXT_PUBLIC_", "PLASMO_PUBLIC_")
 SOURCE_SUFFIXES = TEXT_SUFFIXES | {".md", ".yml", ".yaml"}
 
 

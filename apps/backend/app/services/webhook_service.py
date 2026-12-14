@@ -13,6 +13,13 @@ The policy for a webhook that keeps failing, which is the part that goes wrong e
 
 Every attempt is recorded with its status, attempt count and last error, so the log answers "is this
 working" without reading application logs.
+
+A Slack channel is the same machinery with a different destination kind rather than a second
+integration with its own retry loop. `kind="slack"` posts Slack's message shape to an incoming
+webhook URL, so a channel gets the same backoff, the same terminal dead state and the same delivery
+log as a signed endpoint. Two differences follow from what Slack is: there is no signing secret,
+because Slack authenticates the URL itself, and the text is escaped, because a task title is written
+by a person and Slack reads `<@U123>` and `<https://...|label>` as a mention and a link.
 """
 from __future__ import annotations
 
@@ -42,6 +49,10 @@ EVENTS = (
     "workspace.updated",
     "invite.accepted",
 )
+
+DESTINATION_KINDS = ("signed", "slack")
+SLACK_URL_PREFIX = "https://hooks.slack.com/"
+SLACK_MAX_TEXT = 2900
 
 RETRY_DELAYS = (0, 60, 300, 1800, 7200, 21600)
 TIMEOUT_SECONDS = 10
@@ -74,10 +85,22 @@ def sign(secret: str, body: bytes) -> str:
     return "sha256=" + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
 
 
-def create_endpoint(workspace_id: str, url: str, events: List[str], created_by: str) -> Dict[str, Any]:
+def create_endpoint(
+    workspace_id: str, url: str, events: List[str], created_by: str, kind: str = "signed"
+) -> Dict[str, Any]:
     cleaned = (url or "").strip()
+    if kind not in DESTINATION_KINDS:
+        raise WebhookError(f"A destination kind is one of: {', '.join(DESTINATION_KINDS)}.")
     if not (cleaned.startswith("https://") or cleaned.startswith("http://127.0.0.1") or cleaned.startswith("http://localhost")):
         raise WebhookError("A webhook URL must be https, or http on localhost for development.")
+    if kind == "slack" and not (
+        cleaned.startswith(SLACK_URL_PREFIX)
+        or cleaned.startswith("http://127.0.0.1")
+        or cleaned.startswith("http://localhost")
+    ):
+        raise WebhookError(
+            "A Slack destination must be a Slack incoming webhook URL (https://hooks.slack.com/services/...)."
+        )
     unknown = [event for event in events if event not in EVENTS]
     if unknown:
         raise WebhookError(f"Unknown event: {', '.join(unknown)}.")
@@ -89,14 +112,16 @@ def create_endpoint(workspace_id: str, url: str, events: List[str], created_by: 
         "workspace_id": workspace_id,
         "url": cleaned,
         "events": ",".join(sorted(set(events))),
-        "secret": f"whsec_{uuid.uuid4().hex}",
+        "kind": kind,
+        # Slack authenticates the URL itself, so a Slack destination has no secret to keep or rotate.
+        "secret": f"whsec_{uuid.uuid4().hex}" if kind == "signed" else "",
         "active": True,
         "created_by": created_by,
         "created_at": datetime.now(),
     }
     db.webhook_endpoints[endpoint["endpoint_id"]] = endpoint
     _save_endpoint(endpoint)
-    return {**public_view(endpoint), "secret": endpoint["secret"]}
+    return {**public_view(endpoint), "secret": endpoint["secret"] or None}
 
 
 def public_view(endpoint: Dict[str, Any]) -> Dict[str, Any]:
@@ -105,6 +130,7 @@ def public_view(endpoint: Dict[str, Any]) -> Dict[str, Any]:
         "workspace_id": endpoint["workspace_id"],
         "url": endpoint["url"],
         "events": endpoint["events"].split(",") if endpoint["events"] else [],
+        "kind": endpoint.get("kind", "signed"),
         "active": endpoint["active"],
         "created_by": endpoint["created_by"],
         "created_at": endpoint["created_at"],
@@ -125,6 +151,12 @@ def rotate_secret(workspace_id: str, endpoint_id: str, actor: str) -> Dict[str, 
     endpoint = db.webhook_endpoints.get(endpoint_id)
     if endpoint is None or endpoint["workspace_id"] != workspace_id:
         raise WebhookError("Webhook not found.", status_code=404)
+    if endpoint.get("kind", "signed") == "slack":
+        raise WebhookError(
+            "A Slack destination has no signing secret to rotate. Regenerate the webhook URL in Slack "
+            "and create the destination again with the new one.",
+            status_code=400,
+        )
     endpoint["secret"] = f"whsec_{uuid.uuid4().hex}"
     _save_endpoint(endpoint)
     audit_log.record("webhook.secret_rotated", workspace_id=workspace_id, actor=actor, target=endpoint_id)
@@ -155,6 +187,49 @@ def delete_endpoint(workspace_id: str, endpoint_id: str, actor: str) -> None:
 
     persistence.delete_webhook_endpoint(endpoint_id)
     audit_log.record("webhook.deleted", workspace_id=workspace_id, actor=actor, target=endpoint_id)
+
+
+SLACK_EVENT_TEXT = {
+    "context.shared": "Shared to the workspace",
+    "context.deleted": "Removed from the workspace",
+    "comment.created": "New comment",
+    "task.created": "Task created",
+    "task.completed": "Task completed",
+    "workspace.updated": "Workspace settings changed",
+    "invite.accepted": "Someone joined the workspace",
+}
+
+
+def _escape_slack(text: str) -> str:
+    """Slack reads < and > as markup, so a title has to be escaped to stay a title.
+
+    Without this, a task called "<!channel>" pings a channel and "<https://elsewhere|click>" becomes
+    a link in a message the workspace believes it wrote.
+    """
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def slack_text(event: str, envelope_json: str) -> str:
+    """One line a person can read in a channel, built from the same payload a signed endpoint gets."""
+    label = SLACK_EVENT_TEXT.get(event, event)
+    try:
+        data = json.loads(envelope_json).get("data", {})
+    except (ValueError, AttributeError):
+        data = {}
+    detail = ""
+    title = data.get("title")
+    if isinstance(title, str) and title.strip():
+        detail = f' "{_escape_slack(title.strip())}"'
+    elif data.get("task_id"):
+        detail = f" {_escape_slack(str(data['task_id']))}"
+    elif data.get("context_id"):
+        detail = f" {_escape_slack(str(data['context_id']))}"
+    by = data.get("by")
+    attribution = f" (by {_escape_slack(str(by))})" if by else ""
+    text = f"*{label}*:{detail}{attribution}"
+    if len(text) > SLACK_MAX_TEXT:
+        text = text[: SLACK_MAX_TEXT - 1] + "\u2026"
+    return text
 
 
 def dispatch(workspace_id: str, event: str, payload: Dict[str, Any]) -> List[str]:
@@ -199,7 +274,11 @@ def deliver(delivery_id: str, sleep: Callable[[float], None] = time.sleep) -> Di
         _save_delivery(delivery)
         return delivery
 
-    body = delivery["payload"].encode("utf-8")
+    kind = endpoint.get("kind", "signed")
+    if kind == "slack":
+        body = json.dumps({"text": slack_text(delivery["event"], delivery["payload"])}).encode("utf-8")
+    else:
+        body = delivery["payload"].encode("utf-8")
     for delay in RETRY_DELAYS:
         if delay:
             sleep(delay)
@@ -213,8 +292,9 @@ def deliver(delivery_id: str, sleep: Callable[[float], None] = time.sleep) -> Di
             "Content-Type": "application/json",
             "X-TeamOS-Event": delivery["event"],
             "X-TeamOS-Delivery": delivery_id,
-            "X-TeamOS-Signature": sign(endpoint["secret"], body),
         }
+        if kind != "slack":
+            headers["X-TeamOS-Signature"] = sign(endpoint["secret"], body)
         try:
             status = _post(endpoint["url"], body, headers)
         except Exception as error:  # network failure: retry

@@ -1,5 +1,5 @@
 """Managing a workspace's webhooks and reading their delivery log. Owner or admin only."""
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -15,6 +15,9 @@ router = APIRouter(prefix="/workspace", tags=["webhooks"])
 class WebhookCreate(BaseModel):
     url: str = Field(..., min_length=8, max_length=500)
     events: List[str] = Field(default_factory=list)
+    # "signed" is a JSON POST with an HMAC header. "slack" is Slack's message shape to an incoming
+    # webhook URL, which carries no secret because Slack authenticates the URL itself.
+    kind: Literal["signed", "slack"] = "signed"
 
 
 class WebhookState(BaseModel):
@@ -31,7 +34,9 @@ def _require_admin(workspace_id: str, principal: Principal) -> None:
 def create_webhook(workspace_id: str, payload: WebhookCreate, principal: Principal = Depends(get_principal)):
     _require_admin(workspace_id, principal)
     try:
-        created = webhook_service.create_endpoint(workspace_id, payload.url, payload.events, principal.user_id)
+        created = webhook_service.create_endpoint(
+            workspace_id, payload.url, payload.events, principal.user_id, payload.kind
+        )
     except webhook_service.WebhookError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
     audit_log.record(

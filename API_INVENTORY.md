@@ -140,16 +140,23 @@ That makes 38 REST routes.
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| POST | `/workspace/{workspace_id}/webhooks` | owner or admin | Body `{"url", "events": [...]}`. Returns the signing secret once. https only, or http on localhost |
+| POST | `/workspace/{workspace_id}/webhooks` | owner or admin | Body `{"url", "events": [...], "kind"}`. `kind` is `signed` (default) or `slack`. Returns the signing secret once for a signed endpoint, and `null` for Slack. https only, or http on localhost |
 | GET | `/workspace/{workspace_id}/webhooks` | owner or admin | Endpoints without their secrets |
 | PATCH | `/workspace/{workspace_id}/webhooks/{endpoint_id}` | owner or admin | Body `{"active": bool}`, which is also how an auto-disabled endpoint is turned back on |
 | DELETE | `/workspace/{workspace_id}/webhooks/{endpoint_id}` | owner or admin | Removes the endpoint and its deliveries |
-| POST | `/workspace/{workspace_id}/webhooks/{endpoint_id}/rotate` | owner or admin | Replaces the signing secret, returns it once, and the old one stops verifying immediately. Audited |
+| POST | `/workspace/{workspace_id}/webhooks/{endpoint_id}/rotate` | owner or admin | Replaces the signing secret, returns it once, and the old one stops verifying immediately. Audited. Refused with 400 for a Slack destination, which has no secret to rotate |
 | GET | `/workspace/{workspace_id}/webhooks/deliveries` | owner or admin | Newest first, optional `endpoint_id`, up to 200 |
 
 Events: `context.shared`, `context.deleted`, `comment.created`, `task.created`, `task.completed`,
 `workspace.updated`, `invite.accepted`. Each delivery is a POST with `X-TeamOS-Event`,
 `X-TeamOS-Delivery` and `X-TeamOS-Signature: sha256=<hmac>`. Retries: 0s, 1m, 5m, 30m, 2h, 6h, then
 failed; a 4xx other than 429 fails immediately; ten consecutive failures disable the endpoint.
+
+A `kind: "slack"` destination posts Slack's message object (`{"text": "..."}`) to a Slack incoming
+webhook URL instead of the signed envelope, so a channel gets the same retries, the same terminal
+dead state and the same delivery log. It carries no signature, because Slack authenticates the URL
+itself, and it is refused unless the URL is `https://hooks.slack.com/...` (or localhost for a local
+receiver). Titles are escaped before they are sent, so a task called `<!channel>` is text in Slack
+rather than a mention.
 
 That makes 44 REST routes.

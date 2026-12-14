@@ -180,7 +180,8 @@ def save_webhook_endpoint(endpoint: Dict[str, Any]) -> None:
             session.add(row)
         row.url = endpoint["url"]
         row.events = endpoint["events"]
-        row.secret = endpoint["secret"]
+        row.kind = endpoint.get("kind", "signed")
+        row.secret = endpoint.get("secret") or ""
         row.active = bool(endpoint.get("active", True))
         row.created_by = endpoint["created_by"]
         row.created_at = _as_datetime(endpoint.get("created_at"))

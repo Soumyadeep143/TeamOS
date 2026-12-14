@@ -135,6 +135,23 @@ TeamOS/
 - `GET /workspace/{workspace_id}/members`: Fetch workspace members and presence.
   - **Response (200)**: `[{"user_id": "...", "display_name": "...", "status": "online", "current_activity": "...", "progress": 78}]`
 
+### Integrations
+
+**A Slack channel.** In Slack, create an incoming webhook for the channel you want
+(https://api.slack.com/messaging/webhooks), then add it as a destination:
+
+```bash
+curl -X POST "$API/workspace/$WORKSPACE_ID/webhooks" \
+  -H "Authorization: Bearer $TOKEN" -H "X-Workspace-Id: $WORKSPACE_ID" \
+  -H "Content-Type: application/json" \
+  -d '{"kind": "slack", "url": "https://hooks.slack.com/services/...", "events": ["task.created", "task.completed"]}'
+```
+
+The channel then gets one line per event, and the delivery log at
+`/workspace/{id}/webhooks/deliveries` shows every attempt. A Slack destination has no signing secret:
+Slack authenticates the webhook URL, so the URL itself is the credential. Treat it that way, and if it
+leaks, revoke it in Slack and create the destination again; there is nothing here to rotate.
+
 ### Task Service
 - `GET /task/`: Get all tasks.
   - **Response (200)**: `[{"task_id": "...", "title": "...", "assignee": "...", "status": "...", "progress": 50, "checklist": [...]}]`

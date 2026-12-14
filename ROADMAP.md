@@ -122,3 +122,46 @@ Saved collections landed last, so **P1 is complete**: workspace creation, invita
 and sprints, task assignment, due dates, comments and activity, search, notifications, saved
 collections, progress reporting, workspace settings, per-resource permissions, duplicate
 explanations and onboarding.
+
+## P2 progress, 14 December 2026
+
+Three of the nine P2 items are done, and they were chosen in an order the user set: the developer API
+and webhooks first, because a team workspace that other tools cannot read is a note-taking app, and
+Slack second, because it is the cheapest way to put a workspace event where a distributed team
+already looks.
+
+**Developer API.** Workspace-owned keys, hashed at rest, scoped read and write with neither
+preselected, shown once and never again, with `last_used_at` in a sentence and a quiet warning at
+thirty days. A key whose creator is removed from the workspace keeps reading and is refused on write,
+and the refusal is the scope message rather than a membership error, because a key is the workspace's
+credential and not the person's.
+
+**Webhook integrations.** Signed deliveries with `X-TeamOS-Signature`, bounded retries on a fixed
+backoff, a terminal failed state, automatic disable after ten consecutive failures with the reason
+audited, a delivery log that answers "is this working", and secret rotation next to revoke.
+
+**Slack integration, where useful.** A destination kind rather than a second integration, so a
+channel inherits the retry policy and the delivery log. It posts Slack's message shape, holds no
+signing secret, and escapes titles so a hostile task name cannot mention a channel or forge a link.
+
+### Deferred, with the reason
+
+**GitHub integration and issue/pull-request references are deferred, not cancelled.** The honest cost
+is not the API calls, it is the identity model. Reading issues needs a GitHub App or a token per
+workspace, and once TeamOS writes back (a comment, a status, a linked PR) it is acting inside someone
+else's repository with a credential we hold. That is a permission surface, a revocation surface and a
+support surface, and doing it badly is worse than not having it. What it needs before it starts: a
+decision on whose token writes, a scope list short enough to read, and a way for a workspace to remove
+the integration without leaving comments behind. The value is real for engineering teams, which is why
+it stays on the list, but it is the largest P2 item by a distance and it should not be started next to
+a deployment freeze.
+
+**Calendar integration is deferred for a smaller reason.** Team availability views can be built from
+what the workspace already knows (assignments, due dates, activity) without asking anyone for calendar
+access. Asking for OAuth calendar scopes to render a bar chart is a permission request users are right
+to refuse. So the availability and progress views come first, from workspace data, and a calendar
+integration only earns its scopes if those views prove insufficient.
+
+Still open in P2: project activity summaries, team availability and progress views, and optional
+AI-assisted task organization. The summaries and the views are workspace-data features with no
+external credential, which is why they are next.
