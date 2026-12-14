@@ -57,3 +57,14 @@ That makes 23 REST routes. The log records `membership.created` when a first sig
 workspace, and `context.deleted` with the actor, role, item kind and number of attachments removed.
 Records live in a bounded in-memory ring per process; persistence belongs with the Postgres work and
 is not claimed here.
+
+## Invitations, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| POST | `/workspace/{workspace_id}/invites` | owner or admin in that workspace | Mints a token with a role (member or admin), an expiry and a use count. The token is returned once |
+| GET | `/workspace/{workspace_id}/invites` | owner or admin in that workspace | Lists invitations without their tokens: role, uses, expiry, revoked, who accepted |
+| DELETE | `/workspace/{workspace_id}/invites/{invite_code}` | owner or admin in that workspace | Revokes; the token is then refused with 410 |
+| POST | `/workspace/join` | authenticated | Now takes an invitation token. A workspace id is refused; it used to be the way in |
+
+That makes 26 REST routes. A workspace id is no longer a credential anywhere in the API.

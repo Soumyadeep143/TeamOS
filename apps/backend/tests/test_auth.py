@@ -155,7 +155,15 @@ def test_workspace_ids_are_not_disclosed_to_outsiders():
 
 def test_two_members_of_the_same_workspace_can_read_it():
     second = make_workspace(owner="user-1", name="Shared")
-    joined = client.post("/workspace/join", json={"invite_code": second}, headers=bearer("user-2"))
+    # A workspace id is not an invitation; this used to be the way in, which meant anyone
+    # who knew an id could join. The invite is minted by the owner and then used.
+    invite = client.post(
+        f"/workspace/{second}/invites", json={"role": "member"}, headers=ws_headers("user-1")
+    )
+    assert invite.status_code == 201, invite.text
+    joined = client.post(
+        "/workspace/join", json={"invite_code": invite.json()["invite_code"]}, headers=bearer("user-2")
+    )
     assert joined.status_code == 200
 
     response = client.get("/context/feed", headers=ws_headers("user-2", second))

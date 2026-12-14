@@ -26,6 +26,9 @@ class MemoryStore:
         self.notifications: Dict[str, Dict[str, Any]] = {}
         # workspace_id -> {user_id: role}
         self.memberships: Dict[str, Dict[str, str]] = {}
+        # invite token -> invite record. Tokens are the only way into a workspace that
+        # the caller did not create: a workspace id is not a secret.
+        self.invites: Dict[str, Dict[str, Any]] = {}
         self._init_demo_data()
 
     # ---- membership helpers -------------------------------------------------

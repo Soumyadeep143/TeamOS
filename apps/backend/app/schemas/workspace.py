@@ -7,7 +7,17 @@ class WorkspaceCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=255, description="Workspace description")
 
 class WorkspaceJoin(BaseModel):
-    invite_code: str = Field(..., min_length=1, description="Invitation or workspace code")
+    invite_code: str = Field(
+        ...,
+        min_length=8,
+        description="Invitation token from the workspace owner or an admin. A workspace id is not accepted.",
+    )
+
+
+class InviteCreate(BaseModel):
+    role: str = Field(default="member", description="member or admin. Owner is not invitable")
+    expires_in_seconds: int = Field(default=7 * 24 * 3600, ge=60, le=90 * 24 * 3600)
+    max_uses: int = Field(default=1, ge=1, le=100)
 
 class WorkspaceResponse(BaseModel):
     workspace_id: str

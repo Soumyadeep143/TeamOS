@@ -1,10 +1,13 @@
 import logging
 from fastapi import APIRouter, HTTPException, Depends, status
 from typing import List
-from app.core.auth import WorkspaceContext, get_principal, get_workspace
+from app.core.audit import audit_log
+from app.core.store import db
+from app.core.auth import ROLE_RANK, WorkspaceContext, get_principal, get_workspace
 from app.core.security import Principal
-from app.schemas.workspace import WorkspaceCreate, WorkspaceJoin, WorkspaceResponse
+from app.schemas.workspace import InviteCreate, WorkspaceCreate, WorkspaceJoin, WorkspaceResponse
 from app.schemas.member import MemberResponse
+from app.services import invite_service
 from app.services.workspace_service import WorkspaceService
 
 logger = logging.getLogger("teamos.api.workspace")
@@ -32,25 +35,88 @@ def create_workspace(workspace_in: WorkspaceCreate, principal: Principal = Depen
 
 @router.post("/join", response_model=WorkspaceResponse)
 def join_workspace(workspace_join: WorkspaceJoin, principal: Principal = Depends(get_principal)):
-    """Adds the authenticated account to a workspace using the invite code."""
-    ws_id = workspace_join.invite_code
-    logger.info("User %s requesting to join workspace: id=%s", principal.user_id, ws_id)
+    """
+    Joins a workspace with an invitation token.
+
+    The token is not the workspace id. A workspace id appears in URLs, logs and audit
+    records, so treating it as a credential made every workspace joinable by anyone who
+    had seen one.
+    """
     try:
-        ws = workspace_service.join_workspace(ws_id, user_id=principal.user_id)
-        if not ws:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Workspace with code '{ws_id}' not found.",
-            )
-        return ws
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Failed to join workspace: id=%s", ws_id)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"An error occurred while joining the workspace: {str(e)}",
+        ws = invite_service.accept_invite(workspace_join.invite_code, principal.user_id)
+    except invite_service.InviteError as error:
+        logger.info("Invitation refused for %s: %s", principal.user_id, error)
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+
+    audit_log.record(
+        "membership.joined",
+        workspace_id=ws["workspace_id"],
+        actor=principal.user_id,
+        target=principal.user_id,
+        role=db.role_for(ws["workspace_id"], principal.user_id),
+    )
+    return ws
+
+
+def _require_admin(workspace_id: str, principal: Principal) -> None:
+    role = db.role_for(workspace_id, principal.user_id)
+    if ROLE_RANK.get(role or "", 0) < ROLE_RANK["admin"]:
+        # Same answer whether the workspace exists or not, so ids are not confirmed.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This action requires the admin role")
+
+
+@router.post("/{workspace_id}/invites", status_code=status.HTTP_201_CREATED)
+def create_invite(
+    workspace_id: str,
+    payload: InviteCreate,
+    principal: Principal = Depends(get_principal),
+):
+    """Mints an invitation. Owner or admin only, and the role it carries is capped below owner."""
+    _require_admin(workspace_id, principal)
+    try:
+        invite = invite_service.create_invite(
+            workspace_id,
+            created_by=principal.user_id,
+            role=payload.role,
+            ttl_seconds=payload.expires_in_seconds,
+            max_uses=payload.max_uses,
         )
+    except invite_service.InviteError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+
+    audit_log.record(
+        "invite.created",
+        workspace_id=workspace_id,
+        actor=principal.user_id,
+        target=invite["invite_code"][-6:],
+        role=invite["role"],
+        max_uses=invite["max_uses"],
+    )
+    # The token is returned once, to the person who minted it. The list route does not echo it.
+    return {**invite_service.public_view(invite), "invite_code": invite["invite_code"]}
+
+
+@router.get("/{workspace_id}/invites")
+def list_invites(workspace_id: str, principal: Principal = Depends(get_principal)):
+    _require_admin(workspace_id, principal)
+    invites = invite_service.list_invites(workspace_id)
+    return {"workspace_id": workspace_id, "count": len(invites), "invites": invites}
+
+
+@router.delete("/{workspace_id}/invites/{invite_code}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_invite(workspace_id: str, invite_code: str, principal: Principal = Depends(get_principal)):
+    _require_admin(workspace_id, principal)
+    try:
+        invite_service.revoke_invite(workspace_id, invite_code)
+    except invite_service.InviteError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    audit_log.record(
+        "invite.revoked",
+        workspace_id=workspace_id,
+        actor=principal.user_id,
+        target=invite_code[-6:],
+    )
+    return None
 
 
 @router.get("/{workspace_id}", response_model=WorkspaceResponse)

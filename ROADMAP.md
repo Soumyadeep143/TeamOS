@@ -52,7 +52,7 @@ Still to do before P0-1 can be called VERIFIED:
 | # | Item | Target |
 | --- | --- | --- |
 | 6 | Postgres persistence with Alembic migrations, workspace_id and RLS on every table | 15 December 2026. Schema, models and the initial migration are written and verified by applying them to a temporary database (5 tests); it needs a Postgres URL to run for real. The row level security migration is written too; a Postgres-only test skips until TEAMOS_TEST_POSTGRES_URL is set, so the policies run the moment a database exists. |
-| 7 | Supabase sign-in in the side panel (supabase-js, refresh, sign-out) | 15 December 2026, once the project credentials exist |
+| 7 | Supabase sign-in in the side panel (supabase-js, refresh, sign-out) | 15 December 2026, once the project credentials exist. The panel, refresh path and sign-out are written; only the account is missing |
 | 8 | Offline share queue with replay on reconnect | 16 December 2026 |
 | 9 | Fail-closed auth default, rate limiting, audit log for membership and deletion | 17 December 2026. Landed 14 December: the fail-closed start-up guard (`app/core/config_guard.py`) and a fixed-window limiter on `/auth/dev-token` (`app/core/rate_limit.py`), 13 tests. Remaining: the audit log for membership changes and deletions. |
 | 10 | Object storage for attachments with encryption at rest | 18 December 2026. Encryption at rest landed 14 December (`app/services/attachment_crypto.py`, AES-GCM, fresh nonce per file, refuses a plaintext or wrong-key file, 7 tests); production now refuses to start without `TEAMOS_STORAGE_KEY`. Remaining: object storage, which needs a bucket and a credential the owner has to create. |
@@ -94,3 +94,13 @@ The remaining P0 work is small and specific: a Supabase project (owner action), 
 (two to three hours), and an offline queue (one to two hours). The P1 dates assume the Supabase
 credentials arrive on 14 December. If they do not, items 6 and 7 slip by the same number of days and
 nothing else moves.
+
+## P1 progress, 14 December 2026
+
+Workspace creation, member roles and team invitations are done in the API and covered by tests.
+Invitations were a security fix as much as a feature: the join route treated the invite code as
+the workspace id, so anyone who knew an id could join that workspace (see SECURITY_REVIEW.md).
+
+Still open in P1, in the order I would take them: task due dates, comments and activity history,
+saved collections, workspace settings, per-resource permissions on shared items, better duplicate
+detection explanations, and extension onboarding.

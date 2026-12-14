@@ -194,3 +194,20 @@ secret is not encryption.
 **Still open:** object storage rather than the host filesystem (needs a bucket and a credential the
 owner creates); key rotation, which today means re-encrypting existing files and is not implemented;
 and the audit log's own durability.
+
+## A workspace id was a credential, 14 December 2026
+
+**Closed, and it was the most serious finding of the night.** `POST /workspace/join` took the
+invite code, used it directly as the workspace id, and added the caller as a member of any
+workspace whose id they knew. Workspace ids appear in URLs, log lines, audit records and the
+extension's own headers, so in practice any member of any workspace could put another account
+inside it and read everything: the feed, the tasks, the members, the search results.
+
+Invitations are now random tokens carrying a role, an expiry and a use count. Only an owner or
+an admin of that workspace can mint one, `owner` cannot be invited into existence, the token is
+returned once to the person who minted it and never echoed by the list route, and a revoked,
+expired or exhausted token is refused with a distinct answer. Ten tests, and the first is the
+control: joining with a workspace id is refused and the caller is not a member afterwards.
+
+**Still open:** invitations live in the in-memory store, so they do not survive a restart, and
+there is no invitation email or link delivery — the token is handed to the inviter to pass on.
