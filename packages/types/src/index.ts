@@ -81,6 +81,24 @@ export interface Task {
   overdue?: boolean;
 }
 
+export interface TaskComment {
+  comment_id: string;
+  workspace_id: string;
+  task_id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+}
+
+export interface ActivityRecord {
+  at: number;
+  action: string;
+  workspace_id: string;
+  actor: string;
+  target?: string | null;
+  detail: Record<string, unknown>;
+}
+
 export interface TaskCreate {
   title: string;
   assignee?: string;

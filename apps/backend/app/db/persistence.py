@@ -137,6 +137,36 @@ def save_notification(notification: Dict[str, Any]) -> None:
         row.created_at = _as_datetime(notification.get("created_at"))
 
 
+def save_comment(comment: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    from app.db.models import Comment
+
+    with session_scope() as session:
+        row = session.get(Comment, comment["comment_id"])
+        if row is None:
+            row = Comment(
+                comment_id=comment["comment_id"],
+                workspace_id=comment["workspace_id"],
+                task_id=comment["task_id"],
+            )
+            session.add(row)
+        row.author_id = comment.get("author_id") or ""
+        row.body = comment.get("body") or ""
+        row.created_at = _as_datetime(comment.get("created_at"))
+
+
+def delete_comment(comment_id: str) -> None:
+    if not enabled():
+        return
+    from app.db.models import Comment
+
+    with session_scope() as session:
+        row = session.get(Comment, comment_id)
+        if row is not None:
+            session.delete(row)
+
+
 def delete_context(context_id: str) -> None:
     if not enabled():
         return

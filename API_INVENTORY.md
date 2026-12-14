@@ -72,3 +72,17 @@ That makes 26 REST routes. A workspace id is no longer a credential anywhere in 
 `POST /task/` and `PATCH /task/{task_id}` accept `due_date` as `YYYY-MM-DD`, or an empty string
 to clear it, and reject a date that is not a real calendar day. Every task response carries
 `due_date` and a computed `overdue` flag; `overdue` is derived, never stored.
+
+## Comments and activity, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| GET | `/task/{task_id}/comments` | any member of the workspace | Oldest first. A task in another workspace answers 404 |
+| POST | `/task/{task_id}/comments` | any member of the workspace | Body 1 to 2000 characters, whitespace only refused, broadcasts `COMMENT_CREATED` |
+| DELETE | `/comment/{comment_id}` | the author, or an admin or owner | 403 for another plain member |
+| GET | `/activity/` | any member of the workspace | The workspace history, newest first, up to 500 records |
+
+That makes 30 REST routes. Comments carry their own `workspace_id` rather than being reached
+through their task, so authorisation filters on the row itself; migration `0004` creates the
+table and `0005` gives it the same row level security as every other workspace table, with
+`anon` revoked.

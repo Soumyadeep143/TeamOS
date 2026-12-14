@@ -10,6 +10,8 @@ import type {
   ProgressSummary,
   SharedContext,
   Task,
+  TaskComment,
+  ActivityRecord,
   TaskCreate,
   TaskUpdate,
   TimelineEvent,
@@ -80,6 +82,16 @@ export const createTask = (payload: TaskCreate) =>
 
 export const updateTask = (taskId: string, payload: TaskUpdate) =>
   request<Task>(`/task/${taskId}`, { method: "PATCH", body: JSON.stringify(payload) });
+
+// Comments and activity
+export const listComments = (taskId: string) =>
+  request<{ task_id: string; count: number; comments: TaskComment[] }>(`/task/${taskId}/comments`).then((r) => r.comments);
+
+export const addComment = (taskId: string, body: string) =>
+  request<TaskComment>(`/task/${taskId}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+
+export const listActivity = () =>
+  request<{ workspace_id: string; count: number; records: ActivityRecord[] }>("/activity/").then((r) => r.records);
 
 // Progress / timeline
 export const getProgress = () => request<ProgressSummary>("/progress/");

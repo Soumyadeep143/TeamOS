@@ -211,3 +211,16 @@ control: joining with a workspace id is refused and the caller is not a member a
 
 **Still open:** invitations live in the in-memory store, so they do not survive a restart, and
 there is no invitation email or link delivery — the token is handed to the inviter to pass on.
+
+## Comments, 14 December 2026
+
+The `comments` table arrived after the RLS migration, and the coverage test caught it before the
+merge: `test_every_workspace_table_is_covered` compares every mapped table against the tables some
+migration gives policies to, so a new table with no policies fails the suite. `0005` adds them:
+members read, the author writes as themselves, the author or an admin updates and deletes, and
+`anon` is revoked from the table the same way it is from every other.
+
+The API also filters by the comment's own `workspace_id` rather than joining through its task,
+which is the pattern that keeps a scoping mistake from leaking a discussion across workspaces. Nine
+tests cover it, including a comment on another workspace's task and a plain member trying to delete
+someone else's comment.

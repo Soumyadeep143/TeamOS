@@ -21,15 +21,20 @@ from sqlalchemy import create_engine, inspect, text
 from app.db.models import Base
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-MIGRATION = BACKEND_DIR / "migrations" / "versions" / "0002_row_level_security.py"
+VERSIONS_DIR = BACKEND_DIR / "migrations" / "versions"
+MIGRATION = VERSIONS_DIR / "0002_row_level_security.py"
 
 
-def load_migration():
-    spec = importlib.util.spec_from_file_location("rls_migration", MIGRATION)
+def load_module(path: Path):
+    spec = importlib.util.spec_from_file_location(f"migration_{path.stem}", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
+
+
+def load_migration():
+    return load_module(MIGRATION)
 
 
 def test_the_migration_exists_and_follows_the_initial_revision():
@@ -39,8 +44,15 @@ def test_the_migration_exists_and_follows_the_initial_revision():
 
 
 def test_every_workspace_table_is_covered():
-    module = load_migration()
-    covered = set(module.WORKSPACE_TABLES)
+    """Every mapped table must be covered by some migration that gives it policies.
+
+    The list moved from one migration to a set of them when `comments` arrived, so this
+    reads them all rather than the first one. A new table with no policies still fails.
+    """
+    covered = set()
+    for path in sorted(VERSIONS_DIR.glob("000*_*.py")):
+        module = load_module(path)
+        covered |= set(getattr(module, "WORKSPACE_TABLES", ()))
     expected = set(Base.metadata.tables) - {"alembic_version"}
     assert covered == expected, f"uncovered: {expected - covered}, unknown: {covered - expected}"
 
@@ -103,6 +115,6 @@ def test_the_chain_applies_on_a_temporary_database(monkeypatch, tmp_path):
         version = connection.execute(text("select version_num from alembic_version")).scalar_one()
     # The head moves as migrations are added; what this test is about is that the chain
     # applies on a fresh database and the tables are there.
-    assert version == "0003_task_due_date"
+    assert version == "0005_comments_row_level_security"
     assert "attachments" in inspect(engine).get_table_names()
     engine.dispose()

@@ -117,3 +117,20 @@ date set" being read as overdue.
 The first layout of the create row overflowed a 430px panel: the title input, the date input
 and the button on one line pushed the button off the edge and produced a horizontal scrollbar.
 It is now two rows, verified by screenshot at 430 and 360.
+
+## Comments and activity history, 14 December 2026
+
+A task expands to show its checklist, its comments and a box to add one. Comments are listed
+oldest first with their author, so the discussion reads in the order it happened. Any member of
+the workspace can comment; only the author or an admin can delete one. A comment is refused if it
+is empty or over 2000 characters, and a comment on a task in another workspace answers 404 rather
+than confirming the task exists.
+
+The activity feed at `/activity/` is the workspace's history: comments, deletions, invitations
+accepted, memberships created. Any member can read it, because knowing what happened in your own
+workspace is the point of an activity feed. The audit log at `/audit/` stays admin-only because it
+carries roles and permission-shaped detail.
+
+Both were verified in the real extension: the comment was typed into the panel, posted through the
+UI, and the backend logged `POST /task/task-1/comments`; the panel then showed "1 comment", the
+author and the text. Screenshots at 430 and 360.

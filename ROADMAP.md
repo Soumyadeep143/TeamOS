@@ -104,6 +104,9 @@ the workspace id, so anyone who knew an id could join that workspace (see SECURI
 Task due dates are done as of 14 December: the field, the computed overdue flag, a migration, a
 signed-off panel row, and a layout fix found by screenshot at 430 and 360.
 
-Still open in P1, in the order I would take them: comments and activity history, saved collections,
-workspace settings, per-resource permissions on shared items, better duplicate detection
-explanations, and extension onboarding.
+Comments and activity history are done as of 14 December: the endpoints, the panel UI, the RLS
+policies for the new table, and a screenshot-verified panel at 430 and 360.
+
+Still open in P1, in the order I would take them: saved collections, workspace settings,
+per-resource permissions on shared items, better duplicate detection explanations, and extension
+onboarding.

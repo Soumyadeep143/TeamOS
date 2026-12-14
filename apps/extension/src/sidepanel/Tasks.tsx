@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { createTask, listTasks, updateTask } from "@teamos/sdk";
-import type { Task } from "@teamos/types";
+import { addComment, createTask, listComments, listTasks, updateTask } from "@teamos/sdk";
+import type { Task, TaskComment } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
 const TASK_EVENTS = new Set(["TASK_CREATED", "TASK_UPDATED", "TASK_COMPLETED", "PROGRESS_UPDATED"]);
@@ -30,6 +30,9 @@ export function Tasks() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [comments, setComments] = useState<Record<string, TaskComment[]>>({});
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commentError, setCommentError] = useState<string | null>(null);
 
   const fetchTasks = useCallback(async () => {
     try {
@@ -132,8 +135,34 @@ export function Tasks() {
     }
   };
 
+  const loadComments = useCallback(async (taskId: string) => {
+    try {
+      const found = await listComments(taskId);
+      setComments((prev) => ({ ...prev, [taskId]: found }));
+    } catch (error) {
+      console.error("Error loading comments:", error);
+    }
+  }, []);
+
   const toggleExpand = (taskId: string) => {
-    setExpandedTaskId(expandedTaskId === taskId ? null : taskId);
+    const next = expandedTaskId === taskId ? null : taskId;
+    setExpandedTaskId(next);
+    setCommentDraft("");
+    setCommentError(null);
+    if (next) loadComments(next);
+  };
+
+  const handleAddComment = async (taskId: string) => {
+    const body = commentDraft.trim();
+    if (!body) return;
+    try {
+      await addComment(taskId, body);
+      setCommentDraft("");
+      setCommentError(null);
+      await loadComments(taskId);
+    } catch (error) {
+      setCommentError(error instanceof Error ? error.message : "Could not post that comment.");
+    }
   };
 
   if (loading && tasks.length === 0) {
@@ -309,6 +338,69 @@ export function Tasks() {
                         marginTop: "4px"
                       }}
                     />
+
+                    {/* Comments: the discussion about this task, oldest first. */}
+                    <div style={{ borderTop: "1px solid #1e293b", marginTop: "8px", paddingTop: "8px" }}>
+                      <div style={{ fontSize: "11px", color: "#64748b", marginBottom: "6px" }}>
+                        {(comments[task.task_id]?.length ?? 0) === 0
+                          ? "No comments yet"
+                          : `${comments[task.task_id].length} comment${comments[task.task_id].length === 1 ? "" : "s"}`}
+                      </div>
+                      {(comments[task.task_id] ?? []).map((comment) => (
+                        <div key={comment.comment_id} style={{ marginBottom: "6px" }}>
+                          <div style={{ fontSize: "11px", color: "#38bdf8", fontWeight: 600 }}>
+                            {comment.author_id}
+                          </div>
+                          <div style={{ fontSize: "12px", color: "#e2e8f0", lineHeight: 1.4 }}>{comment.body}</div>
+                        </div>
+                      ))}
+                      <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+                        <input
+                          type="text"
+                          value={expandedTaskId === task.task_id ? commentDraft : ""}
+                          onChange={(e) => setCommentDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddComment(task.task_id);
+                            }
+                          }}
+                          placeholder="Add a comment..."
+                          aria-label={`Comment on ${task.title}`}
+                          style={{
+                            flex: "1 1 auto",
+                            minWidth: 0,
+                            backgroundColor: "#1e293b",
+                            color: "white",
+                            border: "1px solid #334155",
+                            borderRadius: "4px",
+                            padding: "6px 8px",
+                            fontSize: "12px"
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddComment(task.task_id)}
+                          style={{
+                            flex: "0 0 auto",
+                            backgroundColor: "#334155",
+                            color: "#e2e8f0",
+                            border: "none",
+                            borderRadius: "4px",
+                            padding: "6px 10px",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            cursor: "pointer"
+                          }}>
+                          Post
+                        </button>
+                      </div>
+                      {commentError ? (
+                        <p role="alert" style={{ fontSize: "11px", color: "#fca5a5", margin: "6px 0 0" }}>
+                          {commentError}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               )}

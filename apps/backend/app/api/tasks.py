@@ -2,7 +2,9 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List
 from app.core.auth import WorkspaceContext, get_workspace
+from app.schemas.comment import CommentCreate
 from app.schemas.task import TaskCreate, TaskUpdate, TaskResponse
+from app.services import comment_service
 from app.services.task_service import TaskService
 from app.services.progress_service import ProgressService
 from app.websocket import manager
@@ -43,3 +45,28 @@ async def update_task(task_id: str, task_in: TaskUpdate, context: WorkspaceConte
         context.workspace_id, "PROGRESS_UPDATED", progress_service.get_progress_summary(context.workspace_id)
     )
     return updated_task
+
+
+@router.get("/{task_id}/comments")
+def list_task_comments(task_id: str, context: WorkspaceContext = Depends(get_workspace)):
+    try:
+        comments = comment_service.list_comments(context.workspace_id, task_id)
+    except comment_service.CommentError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    return {"task_id": task_id, "count": len(comments), "comments": comments}
+
+
+@router.post("/{task_id}/comments", status_code=status.HTTP_201_CREATED)
+async def add_task_comment(
+    task_id: str, payload: CommentCreate, context: WorkspaceContext = Depends(get_workspace)
+):
+    try:
+        comment = comment_service.create_comment(
+            context.workspace_id, task_id, context.user_id, payload.body
+        )
+    except comment_service.CommentError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    await manager.broadcast_all(
+        context.workspace_id, "COMMENT_CREATED", {"task_id": task_id, "comment": comment}
+    )
+    return comment

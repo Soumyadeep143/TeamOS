@@ -110,3 +110,9 @@ The first attempt overflowed: the create row put the title input, the date input
 button on one line, which pushed the button past the right edge at 430 and produced a horizontal
 scrollbar. The row was split into two and re-captured; at 360 the date input and button still fit
 side by side with the task rows and the red "Was due" pill intact.
+
+## Side panel, task comments, 14 December 2026
+
+The expanded task view with a posted comment was captured from the real extension at 430x880 and
+360x800 and inspected as an image. At both widths the author line, the comment body, the input and
+the Post button fit without overflow, and the checklist above them stays legible.

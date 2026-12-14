@@ -29,6 +29,8 @@ class MemoryStore:
         # invite token -> invite record. Tokens are the only way into a workspace that
         # the caller did not create: a workspace id is not a secret.
         self.invites: Dict[str, Dict[str, Any]] = {}
+        # comment_id -> comment. Workspace-scoped like everything else.
+        self.comments: Dict[str, Dict[str, Any]] = {}
         self._init_demo_data()
 
     # ---- membership helpers -------------------------------------------------
