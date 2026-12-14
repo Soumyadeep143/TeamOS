@@ -13,6 +13,7 @@ import type {
   TaskComment,
   ActivityRecord,
   SavedCollection,
+  ApiKeySummary,
   TaskCreate,
   TaskUpdate,
   TimelineEvent,
@@ -95,6 +96,20 @@ export const setContextVisibility = (contextId: string, visibility: "workspace" 
     method: "PATCH",
     body: JSON.stringify({ visibility })
   });
+
+export const listApiKeys = (workspaceId: string) =>
+  request<{ workspace_id: string; count: number; keys: ApiKeySummary[] }>(
+    `/workspace/${workspaceId}/api-keys`
+  ).then((r) => r.keys);
+
+export const createApiKey = (workspaceId: string, name: string, scopes: string[]) =>
+  request<ApiKeySummary & { key: string }>(`/workspace/${workspaceId}/api-keys`, {
+    method: "POST",
+    body: JSON.stringify({ name, scopes })
+  });
+
+export const revokeApiKey = (workspaceId: string, keyId: string) =>
+  request<void>(`/workspace/${workspaceId}/api-keys/${keyId}`, { method: "DELETE" });
 
 export const listSaved = () =>
   request<{ workspace_id: string; total: number; collections: SavedCollection[] }>("/saved/").then((r) => r.collections);

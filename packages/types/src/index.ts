@@ -83,6 +83,18 @@ export interface Task {
   overdue?: boolean;
 }
 
+export interface ApiKeySummary {
+  key_id: string;
+  workspace_id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  created_by: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked: boolean;
+}
+
 export interface SavedItem extends SharedContext {
   saved_id: string;
   saved_at: string;

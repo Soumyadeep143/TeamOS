@@ -202,3 +202,28 @@ Re-saving an item with a different name moves it between collections instead of 
 copy, and an unlabelled save lands in "Unsorted". Verified through the UI: a collection named "Q1
 research", an item starred, the star flipping to ★ Saved, the collection listed with its count and a
 Remove action, and the backend logging the POST. Screenshot at 430.
+
+## API keys, 14 December 2026
+
+The Team tab has an API keys block for an owner or an admin. Creating a key requires a name and at
+least one scope, with neither scope preselected: the button stays disabled until both exist, because
+a default is how every key ends up with write access. Each scope is described by its consequence
+rather than its name, "can read everything in this workspace" and "can change and delete everything
+in this workspace", since read and write describe the mechanism and not what a person is agreeing to.
+
+The secret is shown once, in a block that says so, and cannot be read back afterwards: the list shows
+only the key's name, its eight-character prefix, its scopes, and when it was last used. Last used is a
+sentence rather than a timestamp, and a key that has never been used or has been idle for thirty days
+is marked in amber as worth revoking, with the revoke control beside it.
+
+Revoking takes two steps, and the second names the key, its scopes and what stops working: "Scripts
+using Q1 dashboard (read) will start failing immediately. You can mint a replacement in this panel,
+but the old key will not work again." It does not ask you to type the name. Typed confirmation belongs
+to actions that destroy something unrecoverable; revoking a key breaks a caller that the owner can
+replace in the same panel, and making that expensive teaches people to leave keys alive forever.
+
+Verified in the real extension: the create button was disabled with no name, still disabled with a
+name and no scope, enabled once a scope was ticked, the key was created and the backend logged the
+POST, and the list showed the prefix, the consequence sentence and the never-used warning. The secret
+block was confirmed present in the rendered DOM by matching its `tk_` form; the screenshot does not
+reach it because the panel scrolls below the fold.

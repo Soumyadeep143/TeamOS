@@ -1,5 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getIdentity, getWorkspace, listMembers, updateMemberPresence, updateWorkspace } from "@teamos/sdk";
+import {
+  createApiKey,
+  getIdentity,
+  getWorkspace,
+  listApiKeys,
+  listMembers,
+  revokeApiKey,
+  updateMemberPresence,
+  updateWorkspace
+} from "@teamos/sdk";
+import { canCreateKey, describeLastUsed, isStale, revokeWarning, scopeSummary, SCOPE_CONSEQUENCES } from "../apiKeys";
+import type { ApiKeySummary } from "@teamos/types";
 import type { Member } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
@@ -15,6 +26,12 @@ export function Team() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [apiKeys, setApiKeys] = useState<ApiKeySummary[]>([]);
+  const [keyName, setKeyName] = useState("");
+  const [keyScopes, setKeyScopes] = useState<string[]>([]);
+  const [newKeySecret, setNewKeySecret] = useState<string | null>(null);
+  const [confirmingRevoke, setConfirmingRevoke] = useState<string | null>(null);
+  const [keyError, setKeyError] = useState<string | null>(null);
 
   const fetchMembers = useCallback(async () => {
     try {
@@ -28,6 +45,9 @@ export function Team() {
       setWorkspaceId(identity.workspace_id);
       const workspace = await getWorkspace(identity.workspace_id);
       setWorkspaceName((previous) => previous || workspace.name);
+      if (identity.role === "owner" || identity.role === "admin") {
+        setApiKeys(await listApiKeys(identity.workspace_id));
+      }
       const currentUser = data.find((m) => m.user_id === identity.user_id);
       if (currentUser) {
         setFocusMode(currentUser.status === "busy");
@@ -311,6 +331,183 @@ export function Team() {
           {settingsError ? (
             <p role="alert" style={{ fontSize: "11px", color: "#fca5a5", margin: "6px 0 0" }}>
               {settingsError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {role === "owner" || role === "admin" ? (
+        <div style={{ backgroundColor: "#1e293b", border: "1px solid #334155", borderRadius: "8px", padding: "12px" }}>
+          <div style={{ fontSize: "13px", fontWeight: 600, color: "#f1f5f9", marginBottom: "4px" }}>API keys</div>
+          <div style={{ fontSize: "11px", color: "#94a3b8", lineHeight: 1.4, marginBottom: "8px" }}>
+            A key belongs to this workspace, not to a person. The secret is shown once, so copy it before you close
+            this panel: it cannot be read back.
+          </div>
+
+          {apiKeys.length === 0 ? (
+            <div style={{ fontSize: "11px", color: "#64748b", marginBottom: "8px" }}>No keys yet.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
+              {apiKeys.map((key) => (
+                <div key={key.key_id} style={{ border: "1px solid #334155", borderRadius: "6px", padding: "8px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "baseline" }}>
+                    <span style={{ fontSize: "12px", fontWeight: 600, color: "#f1f5f9" }}>{key.name}</span>
+                    <span style={{ fontSize: "10px", color: "#64748b" }}>tk_{key.prefix}…</span>
+                  </div>
+                  <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "2px" }}>{scopeSummary(key.scopes)}</div>
+                  <div style={{ fontSize: "11px", color: isStale(key) ? "#fbbf24" : "#64748b", marginTop: "2px" }}>
+                    {describeLastUsed(key.last_used_at)}
+                    {isStale(key) ? " - worth revoking if nothing uses it" : ""}
+                  </div>
+                  {confirmingRevoke === key.key_id ? (
+                    <div style={{ marginTop: "6px" }}>
+                      <div style={{ fontSize: "11px", color: "#fca5a5", lineHeight: 1.4 }}>{revokeWarning(key)}</div>
+                      <div style={{ display: "flex", gap: "8px", marginTop: "6px", alignItems: "center" }}>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!workspaceId) return;
+                            try {
+                              await revokeApiKey(workspaceId, key.key_id);
+                              setApiKeys(await listApiKeys(workspaceId));
+                              setConfirmingRevoke(null);
+                            } catch (error) {
+                              setKeyError(error instanceof Error ? error.message : "Could not revoke that key.");
+                            }
+                          }}
+                          style={{
+                            backgroundColor: "#b91c1c",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "6px",
+                            padding: "4px 10px",
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            cursor: "pointer"
+                          }}>
+                          Revoke {key.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingRevoke(null)}
+                          style={{ background: "none", border: "none", color: "#94a3b8", fontSize: "11px", cursor: "pointer" }}>
+                          Keep it
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingRevoke(key.key_id)}
+                      style={{ background: "none", border: "none", color: "#38bdf8", fontSize: "11px", cursor: "pointer", padding: 0, marginTop: "4px" }}>
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <label htmlFor="api-key-name" style={{ fontSize: "11px", color: "#94a3b8" }}>
+            New key name
+          </label>
+          <input
+            id="api-key-name"
+            type="text"
+            value={keyName}
+            onChange={(event) => setKeyName(event.target.value)}
+            placeholder="e.g. Q1 dashboard"
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              marginTop: "4px",
+              backgroundColor: "#0f172a",
+              color: "white",
+              border: "1px solid #334155",
+              borderRadius: "6px",
+              padding: "8px 10px",
+              fontSize: "12px"
+            }}
+          />
+          <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+            {(["read", "write"] as const).map((scope) => (
+              <label key={scope} style={{ display: "flex", gap: "8px", alignItems: "flex-start", fontSize: "11px", color: "#cbd5e1" }}>
+                <input
+                  type="checkbox"
+                  checked={keyScopes.includes(scope)}
+                  onChange={(event) =>
+                    setKeyScopes((previous) =>
+                      event.target.checked ? [...previous, scope] : previous.filter((s) => s !== scope)
+                    )
+                  }
+                  style={{ marginTop: "2px" }}
+                />
+                <span>
+                  <strong style={{ color: "#e2e8f0" }}>{scope}</strong> - {SCOPE_CONSEQUENCES[scope]}
+                </span>
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={!canCreateKey(keyName, keyScopes) || !workspaceId}
+            onClick={async () => {
+              if (!workspaceId) return;
+              try {
+                const created = await createApiKey(workspaceId, keyName.trim(), keyScopes);
+                setNewKeySecret(created.key);
+                setKeyName("");
+                setKeyScopes([]);
+                setKeyError(null);
+                setApiKeys(await listApiKeys(workspaceId));
+              } catch (error) {
+                setKeyError(error instanceof Error ? error.message : "Could not create that key.");
+              }
+            }}
+            style={{
+              marginTop: "8px",
+              backgroundColor: canCreateKey(keyName, keyScopes) ? "#3b82f6" : "#475569",
+              color: "white",
+              border: "none",
+              borderRadius: "6px",
+              padding: "6px 12px",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: canCreateKey(keyName, keyScopes) ? "pointer" : "not-allowed"
+            }}>
+            Create key
+          </button>
+
+          {newKeySecret ? (
+            <div style={{ marginTop: "10px", border: "1px solid #38bdf8", borderRadius: "6px", padding: "8px" }}>
+              <div style={{ fontSize: "11px", color: "#f1f5f9", fontWeight: 600 }}>
+                Copy this now - it is shown once and cannot be read back
+              </div>
+              <code
+                style={{
+                  display: "block",
+                  marginTop: "4px",
+                  fontSize: "11px",
+                  color: "#e2e8f0",
+                  wordBreak: "break-all",
+                  backgroundColor: "#0f172a",
+                  padding: "6px",
+                  borderRadius: "4px"
+                }}>
+                {newKeySecret}
+              </code>
+              <button
+                type="button"
+                onClick={() => setNewKeySecret(null)}
+                style={{ background: "none", border: "none", color: "#38bdf8", fontSize: "11px", cursor: "pointer", padding: 0, marginTop: "6px" }}>
+                I have copied it
+              </button>
+            </div>
+          ) : null}
+
+          {keyError ? (
+            <p role="alert" style={{ fontSize: "11px", color: "#fca5a5", margin: "6px 0 0" }}>
+              {keyError}
             </p>
           ) : null}
         </div>
