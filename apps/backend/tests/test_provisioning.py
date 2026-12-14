@@ -15,7 +15,8 @@ from app.core.store import db
 
 
 def _resolve(user_id: str):
-    return get_workspace(principal=Principal(user_id=user_id), x_workspace_id=None, ws=None)
+    # get_workspace takes the request for API-key scope checks; a plain principal never reads it.
+    return get_workspace(principal=Principal(user_id=user_id), x_workspace_id=None, ws=None, request=None)
 
 
 def test_a_first_sign_in_gets_a_workspace_of_its_own(monkeypatch):

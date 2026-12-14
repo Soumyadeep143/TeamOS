@@ -15,6 +15,7 @@ from typing import Optional
 from fastapi import Depends, Header, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.core.rate_limit import FixedWindowLimiter
 from app.core.security import Principal, TokenError, auth_mode, verify_token
 from app.core.store import db
 
@@ -90,6 +91,38 @@ def _default_secret_over_the_wire(request: Request) -> bool:
     return not is_loopback_host(request.client.host if request.client else None)
 
 
+API_KEY_PREFIX = "tk_"
+# A key is a script, not a person: a burst is normal, a flood is not.
+api_key_limiter = FixedWindowLimiter(limit=120, window_seconds=60)
+
+
+def _principal_from_api_key(request: Request, secret: str) -> Principal:
+    from app.core import api_keys
+
+    record = api_keys.resolve(secret)
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="That API key is not valid, or it has been revoked.",
+            headers={"WWW-Authenticate": 'Bearer error="invalid_token"'},
+        )
+    api_key_limiter.check(f"api-key:{record['key_id']}")
+    return Principal(
+        user_id=f"apikey:{record['key_id']}",
+        email=None,
+        claims={
+            "api_key_id": record["key_id"],
+            "workspace_id": record["workspace_id"],
+            "scopes": api_keys.scopes_of(record),
+            "created_by": record["created_by"],
+        },
+    )
+
+
+def is_api_key(principal: Principal) -> bool:
+    return principal.user_id.startswith("apikey:")
+
+
 def get_principal(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
@@ -100,6 +133,9 @@ def get_principal(
             detail="Authentication required",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if credentials.credentials.startswith(API_KEY_PREFIX):
+        return _principal_from_api_key(request, credentials.credentials)
+
     if _default_secret_over_the_wire(request):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -121,10 +157,14 @@ def get_principal(
 
 
 def get_workspace(
+    request: Request,
     principal: Principal = Depends(get_principal),
     x_workspace_id: Optional[str] = Header(default=None, alias="X-Workspace-Id"),
     ws: Optional[str] = Query(default=None, description="Workspace id, if the header is not used"),
 ) -> WorkspaceContext:
+    if is_api_key(principal):
+        return _workspace_for_api_key(request, principal, x_workspace_id or ws)
+
     requested = x_workspace_id or ws
     if requested:
         role = db.role_for(requested, principal.user_id)
@@ -151,6 +191,41 @@ def get_workspace(
         principal=principal,
         role=db.role_for(primary, principal.user_id) or "member",
     )
+
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _workspace_for_api_key(request: Request, principal: Principal, requested: Optional[str]) -> WorkspaceContext:
+    """A key acts in its own workspace and only within its scopes.
+
+    The workspace is fixed by the key rather than chosen by the caller, so a key cannot be
+    pointed at another workspace by changing a header. Writes need the `write` scope, checked
+    here once rather than in every route.
+    """
+    key_workspace = principal.claims.get("workspace_id")
+    if not key_workspace:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This API key has no workspace")
+    if requested and requested != key_workspace:
+        # Deliberately the same answer whether the workspace exists or not.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This API key is not valid for that workspace",
+        )
+    method = request.method
+    if method in WRITE_METHODS and "write" not in principal.claims.get("scopes", []):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This API key has the read scope only",
+        )
+    role = db.role_for(key_workspace, principal.claims.get("created_by") or "")
+    if role is None:
+        # The person who minted the key has left, or lost membership: the key still reads,
+        # but it must not inherit admin rights from a membership that no longer exists.
+        role = "member"
+    if "write" not in principal.claims.get("scopes", []):
+        role = "member"
+    return WorkspaceContext(workspace_id=key_workspace, principal=principal, role=role)
 
 
 def require_role(minimum: str):

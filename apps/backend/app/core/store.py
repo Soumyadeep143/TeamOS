@@ -33,6 +33,8 @@ class MemoryStore:
         self.comments: Dict[str, Dict[str, Any]] = {}
         # saved_id -> saved item. One member's collection, so reads filter on owner_id.
         self.saved: Dict[str, Dict[str, Any]] = {}
+        # key_id -> api key record. Only the hash of the secret is ever stored.
+        self.api_keys: Dict[str, Dict[str, Any]] = {}
         self._init_demo_data()
 
     # ---- membership helpers -------------------------------------------------

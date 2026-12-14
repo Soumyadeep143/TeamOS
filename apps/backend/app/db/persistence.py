@@ -168,6 +168,26 @@ def delete_comment(comment_id: str) -> None:
             session.delete(row)
 
 
+def save_api_key(record: Dict[str, Any]) -> None:
+    if not enabled():
+        return
+    from app.db.models import ApiKey
+
+    with session_scope() as session:
+        row = session.get(ApiKey, record["key_id"])
+        if row is None:
+            row = ApiKey(key_id=record["key_id"], workspace_id=record["workspace_id"])
+            session.add(row)
+        row.name = record["name"]
+        row.prefix = record["prefix"]
+        row.secret_hash = record["secret_hash"]
+        row.scopes = record["scopes"]
+        row.created_by = record["created_by"]
+        row.created_at = _as_datetime(record.get("created_at"))
+        row.last_used_at = _as_datetime(record.get("last_used_at")) if record.get("last_used_at") else None
+        row.revoked_at = _as_datetime(record.get("revoked_at")) if record.get("revoked_at") else None
+
+
 def save_saved_item(saved: Dict[str, Any]) -> None:
     if not enabled():
         return

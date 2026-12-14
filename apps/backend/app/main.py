@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.ai import router as ai_router
 from app.api.activity import router as activity_router
+from app.api.api_keys import router as api_keys_router
 from app.api.audit import router as audit_router
 from app.api.comments import router as comments_router
 from app.api.auth import router as auth_router
@@ -69,6 +70,7 @@ for router in (
     audit_router,
     comments_router,
     saved_router,
+    api_keys_router,
     auth_router,
     workspace_router,
     members_router,
