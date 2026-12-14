@@ -129,3 +129,14 @@ def on_shutdown():
 @app.get("/")
 def health():
     return {"status": "online", "version": app.version, "auth_mode": auth_mode()}
+
+
+@app.get("/health")
+def health_check():
+    """The path a hosting platform probes.
+
+    Render and most others default to /health and treat a 404 there as an unhealthy service, which is
+    a deployment that never goes live while the application is perfectly fine. Kept separate from / so
+    the root can stay a human-readable answer.
+    """
+    return {"status": "online", "version": app.version, "auth_mode": auth_mode()}

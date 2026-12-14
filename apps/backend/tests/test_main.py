@@ -190,3 +190,15 @@ def test_context_share_persists_metadata():
     assert "data:image/png" not in str(metadata)
     assert metadata["screenshot"].startswith("/storage/att-")
 
+
+
+def test_the_health_probe_path_answers():
+    """A platform probes /health and treats a 404 as an unhealthy service.
+
+    This is the failure it prevents: a deployment that is up, correct and never marked live because
+    the probe path was the root and nothing said so.
+    """
+    for path in ("/health", "/"):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert response.json()["status"] == "online"

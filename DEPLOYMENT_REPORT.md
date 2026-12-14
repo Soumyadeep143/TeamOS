@@ -63,7 +63,7 @@ and LCP 3.2s before the change.
 | --- | --- | --- | --- |
 | Landing page | https://teamos-landing.vercel.app | Vercel, project `teamos-landing` | Live, public, HTTP 200 |
 | Repository | https://github.com/Soumyadeep143/TeamOS | GitHub | Public |
-| Backend API | none deployed | | The extension targets `localhost:8000` |
+| Backend API | blueprint ready, not deployed | | `render.yaml` in the repository: free plan, `/health` probe, CORS naming the landing origin. Needs a Render account, which this project does not have |
 | Extension | none published | | Unpacked install only |
 
 ## Vercel configuration
@@ -128,9 +128,29 @@ Recorded so no later pass invents a warm-up loop:
 - **The extension.** There is no Chrome Web Store listing and no signed release. Installing means
   building it and loading `apps/extension/build/chrome-mv3-prod` unpacked. The landing page states
   this in the Install section and in the status band.
-- **The backend.** It runs on `localhost:8000` for the screenshots and for the browser tests. It
-  has no auth and an in-memory store, so putting it on a public host would publish an open API with
-  no persistence. That is a decision for the owner, not a deploy step to take quietly.
+- **The backend.** It runs on `localhost:8000` for the screenshots and the browser tests. A Render
+  blueprint is written and committed (`render.yaml`): free plan, `rootDir: apps/backend`,
+  `pip install .` then `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `healthCheckPath: /health`,
+  and the environment a production service needs in order to start at all. It is not deployed because
+  this project has no Render account: creating a service needs a Render API token or a dashboard
+  action from the owner of that account, and that is the one thing here that cannot be done from
+  inside the repository.
+
+  What is already proven about it, locally, with the exact production environment the blueprint sets
+  (`TEAMOS_ENV=production`, `TEAMOS_AUTH_MODE=supabase`, the Supabase URL, the landing origin, a
+  generated JWT secret and a generated storage key):
+
+  - the service starts and `/health` answers `200 {"status":"online","version":"0.2.0","auth_mode":"supabase"}`
+  - the config guard still refuses a forgeable production setup, so a misconfigured service fails to
+    start instead of serving
+  - `scripts/probe_deployed_api.sh <url>` passes all seven of its checks against that local instance,
+    which is what makes it a probe rather than a wish: health, auth mode, the webhook routes, the
+    destination `kind` field, anonymous calls refused with 401, CORS allowing the landing origin, and
+    CORS not answering a foreign origin
+
+  One defect this pre-flight caught: the health endpoint was at `/` only, so `healthCheckPath: /health`
+  would have 404ed and Render would have kept the service out of rotation while it was perfectly
+  healthy. `/health` now exists and a test pins it.
 
 ## Screenshots shipped with the site
 
