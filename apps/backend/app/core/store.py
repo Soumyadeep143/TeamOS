@@ -137,6 +137,7 @@ class MemoryStore:
             "created_by": "user-1",
             "created_at": datetime.now(),
             "metadata": {},
+            "visibility": "workspace",
         }
 
 

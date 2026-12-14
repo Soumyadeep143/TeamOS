@@ -150,3 +150,18 @@ card does not invent one.
 Verified in the real extension by sharing the same page twice through the API and reloading the
 panel: the second share produced "Possible duplicate: This looks 100% similar to TeamOS pricing
 page, shared by user-1" with the caveat underneath. Screenshot at 430.
+
+## Per-resource permissions on shared items, 14 December 2026
+
+A shared item is workspace-visible by default, which is what sharing with your team means. The
+author can make it private: visible to them and to workspace admins, and to nobody else. The feed
+and the search both honour it, so a private item is not findable by a member who cannot see it,
+and the panel shows a "Private" pill with a control to change it for the author only.
+
+The default is deliberately the existing behaviour. A permission feature that quietly narrows
+what people already shared would be worse than no feature, and a reader who finds a missing value
+gets "private" rather than "workspace": the failure mode of an unrecorded visibility should be
+that nothing leaks.
+
+Verified in the real extension: two items shared, one made private from the Feed tab, the pill and
+the notice appearing, and the backend logging the PATCH. Screenshot at 430.

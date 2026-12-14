@@ -36,6 +36,11 @@ async function readStored(): Promise<StoredSession | null> {
   }
 }
 
+/** The stored session, for a view that needs to know who is signed in. */
+export async function readStoredSession(): Promise<StoredSession | null> {
+  return readStored();
+}
+
 async function writeStored(session: StoredSession): Promise<void> {
   try {
     await chrome.storage.local.set({ [STORAGE_KEY]: session });

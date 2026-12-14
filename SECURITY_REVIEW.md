@@ -224,3 +224,19 @@ The API also filters by the comment's own `workspace_id` rather than joining thr
 which is the pattern that keeps a scoping mistake from leaking a discussion across workspaces. Nine
 tests cover it, including a comment on another workspace's task and a plain member trying to delete
 someone else's comment.
+
+## Per-resource visibility, 14 December 2026
+
+Sharing defaulted to the whole workspace and there was no way to narrow it, so a note meant for
+yourself was readable by every member the moment it existed. Items now carry `visibility`:
+`workspace` (the default, and what every existing item is) or `private`, which means the author and
+workspace admins.
+
+Two decisions worth recording. The filter lives in the read paths, feed and search, rather than in
+each route, so a new read has one place to get it right. And an item whose visibility was never
+recorded is treated as private, not workspace: the failure mode of a missing value should be that
+nothing leaks.
+
+Eight tests, including a private item invisible in both feed and search to another member, visible
+to an admin, an author toggling it both ways, another member refused the change, and an unknown
+value refused by the schema.

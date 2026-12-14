@@ -29,6 +29,7 @@ class ContextService:
             "created_by": user_id,
             "created_at": datetime.now(),
             "metadata": metadata,
+            "visibility": context_in.visibility,
         }
 
         db.contexts[context_id] = new_ctx
@@ -57,8 +58,23 @@ class ContextService:
             return None
         return ctx
 
-    def list_feed(self, workspace_id: str) -> List[Dict[str, Any]]:
-        items = [c for c in db.contexts.values() if c["workspace_id"] == workspace_id]
+    def can_see(self, item: Dict[str, Any], viewer_id: str, role: str) -> bool:
+        """Whether this viewer may read this item.
+
+        'private' means the author and workspace admins; everything else is the workspace's.
+        A missing visibility is treated as private rather than workspace, so an item whose
+        visibility was never recorded is not the one that leaks.
+        """
+        if item.get("visibility", "private") == "workspace":
+            return True
+        return item.get("created_by") == viewer_id or role in ("admin", "owner")
+
+    def list_feed(self, workspace_id: str, viewer_id: str = "", role: str = "member") -> List[Dict[str, Any]]:
+        items = [
+            c
+            for c in db.contexts.values()
+            if c["workspace_id"] == workspace_id and self.can_see(c, viewer_id, role)
+        ]
         return [self._with_signed_urls(item) for item in sorted(items, key=lambda x: x["created_at"], reverse=True)]
 
     def _with_signed_urls(self, item: Dict[str, Any]) -> Dict[str, Any]:
@@ -71,13 +87,15 @@ class ContextService:
         item["metadata"] = metadata
         return item
 
-    def search_context(self, query: str, workspace_id: str) -> List[Dict[str, Any]]:
+    def search_context(
+        self, query: str, workspace_id: str, viewer_id: str = "", role: str = "member"
+    ) -> List[Dict[str, Any]]:
         needle = (query or "").lower().strip()
         if not needle:
             return []
         matches = []
         for item in db.contexts.values():
-            if item["workspace_id"] != workspace_id:
+            if item["workspace_id"] != workspace_id or not self.can_see(item, viewer_id, role):
                 continue
             haystack = " ".join(
                 str(item.get(field) or "") for field in ("title", "summary", "url", "type")
@@ -85,3 +103,13 @@ class ContextService:
             if needle in haystack:
                 matches.append(item)
         return [self._with_signed_urls(m) for m in sorted(matches, key=lambda x: x["created_at"], reverse=True)]
+
+    def set_visibility(self, context_id: str, workspace_id: str, visibility: str) -> Optional[Dict[str, Any]]:
+        item = self.get_context(context_id, workspace_id)
+        if item is None:
+            return None
+        item["visibility"] = visibility
+        from app.db import persistence
+
+        persistence.save_context(item)
+        return item

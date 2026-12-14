@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getContextFeed } from "@teamos/sdk";
+import { getContextFeed, setContextVisibility } from "@teamos/sdk";
+import { readStoredSession } from "../session";
 import { flushShareQueue, shareOrQueue, shareQueue } from "../queue";
 import type { SharedContext } from "@teamos/types";
 import { useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
@@ -13,6 +14,27 @@ export function Feed() {
   const [submitting, setSubmitting] = useState(false);
   const [queuedCount, setQueuedCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Only the author may change who can see an item, so the row has to know who that is.
+    readStoredSession().then((session) => setCurrentUserId(session?.userId ?? null));
+  }, []);
+
+  const toggleVisibility = async (item: SharedContext) => {
+    const next = item.visibility === "private" ? "workspace" : "private";
+    try {
+      await setContextVisibility(item.context_id, next);
+      await fetchFeed();
+      setNotice(
+        next === "private"
+          ? "Only you and workspace admins can see that item now."
+          : "That item is visible to the whole workspace again."
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not change who can see that item.");
+    }
+  };
 
   const fetchFeed = useCallback(async () => {
     try {
@@ -254,8 +276,30 @@ export function Feed() {
                 </div>
               )}
 
-              {/* Author / creator badge */}
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              {/* Who shared it, and who else can see it. The author can change that here. */}
+              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "6px" }}>
+                {item.visibility === "private" ? (
+                  <span
+                    title="Only you and workspace admins can see this"
+                    style={{ fontSize: "10px", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.4)", padding: "2px 6px", borderRadius: "10px" }}>
+                    Private
+                  </span>
+                ) : null}
+                {item.created_by === currentUserId ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleVisibility(item)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "#38bdf8",
+                      fontSize: "10px",
+                      cursor: "pointer",
+                      padding: 0
+                    }}>
+                    {item.visibility === "private" ? "Share with workspace" : "Make private"}
+                  </button>
+                ) : null}
                 <span style={{ fontSize: "10px", color: "#cbd5e1", backgroundColor: "#334155", padding: "2px 6px", borderRadius: "10px" }}>
                   👤 {item.created_by}
                 </span>

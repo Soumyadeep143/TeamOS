@@ -57,6 +57,8 @@ export interface SharedContext {
   url?: string | null;
   summary?: string | null;
   created_by: string;
+  /** 'workspace' (every member) or 'private' (the author and workspace admins). */
+  visibility?: "workspace" | "private";
   created_at: string;
   metadata?: Record<string, unknown>;
 }

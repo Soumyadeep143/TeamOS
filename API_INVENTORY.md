@@ -86,3 +86,15 @@ That makes 30 REST routes. Comments carry their own `workspace_id` rather than b
 through their task, so authorisation filters on the row itself; migration `0004` creates the
 table and `0005` gives it the same row level security as every other workspace table, with
 `anon` revoked.
+
+## Per-resource visibility, added 14 December 2026
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| PATCH | `/context/{context_id}/visibility` | the author, or an admin or owner | Body `{"visibility": "workspace" | "private"}`. Audited as `context.visibility_changed` and broadcast |
+
+`POST /context/share` accepts `visibility` (default `workspace`). The feed and the search filter on
+it for the caller, so a private item never reaches a member who cannot see it. Migration `0006`
+adds the column with a server default of `workspace`, so existing rows behave exactly as before.
+
+That makes 31 REST routes.

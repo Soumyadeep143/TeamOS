@@ -97,6 +97,8 @@ class Context(Base):
     created_by: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict, nullable=False)
+    # 'workspace' or 'private'. Never NULL: a missing value would need a decision at every read.
+    visibility: Mapped[str] = mapped_column(String(16), nullable=False, default="workspace")
 
 
 class Notification(Base):

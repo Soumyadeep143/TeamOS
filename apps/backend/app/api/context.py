@@ -4,7 +4,7 @@ from typing import List
 
 from app.core.auth import WorkspaceContext, get_workspace
 from app.core.store import db
-from app.schemas.context import ContextShare, ContextResponse
+from app.schemas.context import ContextResponse, ContextShare, ContextVisibilityUpdate
 from app.services.context_service import ContextService
 from app.services.duplicate_service import DuplicateService
 from app.services.notification_service import NotificationService
@@ -72,7 +72,7 @@ async def share_context(context_in: ContextShare, context: WorkspaceContext = De
 
 @router.get("/feed", response_model=List[ContextResponse])
 def get_context_feed(context: WorkspaceContext = Depends(get_workspace)):
-    return context_service.list_feed(context.workspace_id)
+    return context_service.list_feed(context.workspace_id, context.user_id, context.role)
 
 
 @router.get("/search", response_model=List[ContextResponse])
@@ -80,7 +80,7 @@ def search_context(
     q: str = Query(..., min_length=1, description="Text to search for"),
     context: WorkspaceContext = Depends(get_workspace),
 ):
-    return context_service.search_context(q, context.workspace_id)
+    return context_service.search_context(q, context.workspace_id, context.user_id, context.role)
 
 
 @router.delete("/{context_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -115,3 +115,36 @@ async def delete_context(context_id: str, context: WorkspaceContext = Depends(ge
     )
     await manager.broadcast_all(context.workspace_id, "CONTEXT_DELETED", {"context_id": context_id})
     return None
+
+
+@router.patch("/{context_id}/visibility", response_model=ContextResponse)
+async def set_context_visibility(
+    context_id: str,
+    payload: ContextVisibilityUpdate,
+    context: WorkspaceContext = Depends(get_workspace),
+):
+    """Moves an item between workspace-visible and private. Author, admin or owner only."""
+    item = context_service.get_context(context_id, context.workspace_id)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Context item not found")
+    if item.get("created_by") != context.user_id and context.role not in ("admin", "owner"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the author or a workspace admin can change who can see this item",
+        )
+    updated = context_service.set_visibility(context_id, context.workspace_id, payload.visibility)
+    from app.core.audit import audit_log
+
+    audit_log.record(
+        "context.visibility_changed",
+        workspace_id=context.workspace_id,
+        actor=context.user_id,
+        target=context_id,
+        visibility=payload.visibility,
+    )
+    await manager.broadcast_all(
+        context.workspace_id,
+        "CONTEXT_VISIBILITY_CHANGED",
+        {"context_id": context_id, "visibility": payload.visibility},
+    )
+    return updated

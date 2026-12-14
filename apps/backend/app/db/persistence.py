@@ -117,6 +117,7 @@ def save_context(context: Dict[str, Any]) -> None:
         row.created_by = context.get("created_by") or ""
         row.created_at = _as_datetime(context.get("created_at"))
         row.metadata_json = dict(context.get("metadata") or {})
+        row.visibility = context.get("visibility") or "workspace"
 
 
 def save_notification(notification: Dict[str, Any]) -> None:
@@ -251,6 +252,7 @@ def load_into(store: MemoryStore) -> int:
                 "created_by": row.created_by,
                 "created_at": row.created_at,
                 "metadata": dict(row.metadata_json or {}),
+                "visibility": getattr(row, "visibility", "workspace"),
             }
 
         for row in session.scalars(select(Notification)).all():

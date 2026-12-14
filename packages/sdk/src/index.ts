@@ -83,6 +83,12 @@ export const createTask = (payload: TaskCreate) =>
 export const updateTask = (taskId: string, payload: TaskUpdate) =>
   request<Task>(`/task/${taskId}`, { method: "PATCH", body: JSON.stringify(payload) });
 
+export const setContextVisibility = (contextId: string, visibility: "workspace" | "private") =>
+  request<SharedContext>(`/context/${contextId}/visibility`, {
+    method: "PATCH",
+    body: JSON.stringify({ visibility })
+  });
+
 // Comments and activity
 export const listComments = (taskId: string) =>
   request<{ task_id: string; count: number; comments: TaskComment[] }>(`/task/${taskId}/comments`).then((r) => r.comments);

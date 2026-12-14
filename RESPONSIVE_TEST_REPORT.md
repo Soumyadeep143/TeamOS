@@ -122,3 +122,9 @@ the Post button fit without overflow, and the checklist above them stays legible
 The Home tab with three notifications, including a duplicate explanation, was captured from the
 real extension at 430x880 and inspected as an image: cards stack, the Mark read action sits on the
 right, the caveat wraps to two lines, and nothing overflows. Not captured at 360 for this view.
+
+## Side panel, shared-item visibility, 14 December 2026
+
+The Feed tab with one private item and two workspace items was captured from the real extension at
+430x880 and inspected: the private row carries an amber pill and a "Share with workspace" control,
+the others carry "Make private", the notice sits under the share box, and nothing overflows.

@@ -110,5 +110,8 @@ policies for the new table, and a screenshot-verified panel at 430 and 360.
 Notifications and duplicate explanations are done as of 14 December: the Home tab lists them, and a
 duplicate says what it matched, how similar, and that it is a similarity check rather than a verdict.
 
-Still open in P1, in the order I would take them: saved collections, workspace settings,
-per-resource permissions on shared items, and extension onboarding.
+Per-resource permissions on shared items are done as of 14 December: `visibility` on every item,
+enforced in the feed and the search, with an author control in the panel.
+
+Still open in P1, in the order I would take them: saved collections, workspace settings, and
+extension onboarding.
