@@ -54,15 +54,16 @@ else
     | jq -c '{uid, state, error: .error.message, code: .error.code}'
 fi
 
-# Give the build a chance to be created and to finish; a refusal shows up almost immediately.
-for _ in $(seq 1 20); do
+# Give the build a chance to be created; a refusal shows up within seconds and a real build takes
+# minutes, so this looks briefly and then stops rather than holding the shell open for the whole build.
+for _ in $(seq 1 6); do
   STATE=$(deployment_state "$TARGET_SHA")
   echo "poll: $STATE"
   case "$STATE" in
     *'"state":"READY"'*) break ;;
     *'"state":"ERROR"'*|*'"state":"CANCELED"'*) break ;;
   esac
-  sleep 12
+  sleep 10
 done
 
 # A git deploy does not take the production domain by itself, so assign the alias when the
