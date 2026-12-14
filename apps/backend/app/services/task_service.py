@@ -5,6 +5,30 @@ from app.core.store import db
 from app.schemas.task import TaskCreate, TaskUpdate
 
 
+def _refresh_from_database(workspace_id: str, collection: str) -> None:
+    """Make a read see another instance's writes.
+
+    Reads are served from the in-memory store. With one instance that is exact; with two, the
+    second would serve its start-up snapshot. This pulls the workspace's rows for one
+    collection out of the database first, which is one query per read and no full reload.
+    """
+    from app.db import persistence
+
+    refresher = {
+        "tasks": persistence.refresh_tasks,
+        "contexts": persistence.refresh_contexts,
+        "comments": persistence.refresh_comments,
+    }.get(collection)
+    if refresher is None:
+        return
+    try:
+        refresher(workspace_id)
+    except Exception:  # pragma: no cover - a read must not fail because a refresh did
+        import logging
+
+        logging.getLogger("teamos.reads").exception("Could not refresh %s from the database", collection)
+
+
 def with_overdue(task: Dict[str, Any]) -> Dict[str, Any]:
     """A copy of the task with `overdue` computed, so no caller has to remember to."""
     enriched = dict(task)
@@ -45,12 +69,14 @@ class TaskService:
         return with_overdue(new_task)
 
     def get_task(self, task_id: str, workspace_id: str) -> Optional[Dict[str, Any]]:
+        _refresh_from_database(workspace_id, "tasks")
         task = db.tasks.get(task_id)
         if task is None or task["workspace_id"] != workspace_id:
             return None
         return with_overdue(task)
 
     def list_tasks(self, workspace_id: str) -> List[Dict[str, Any]]:
+        _refresh_from_database(workspace_id, "tasks")
         return [
             with_overdue(t) for t in db.tasks.values() if t["workspace_id"] == workspace_id
         ]

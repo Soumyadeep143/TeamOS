@@ -297,3 +297,82 @@ def load_into(store: MemoryStore) -> int:
             }
 
         return len(store.workspaces)
+
+# ---- targeted refreshes for reads ------------------------------------------
+#
+# Reads are served from the in-memory store, which is loaded at start-up. With one
+# instance that is correct; with two, the second serves its start-up snapshot until it
+# restarts. These refreshers pull one workspace's rows for one collection out of the
+# database before a read, so a second instance sees what the first wrote. They are
+# deliberately per-workspace rather than a full reload: one query per read, not five.
+
+
+def _refresh(store, workspace_id: str, model, to_record, key_of) -> int:
+    """Replace one workspace's rows in one collection with what the database holds."""
+    if not enabled():
+        return 0
+    with session_scope() as session:
+        rows = session.scalars(select(model).where(model.workspace_id == workspace_id)).all()
+        for key in [k for k, v in store.items() if v.get("workspace_id") == workspace_id]:
+            del store[key]
+        for row in rows:
+            record = to_record(row)
+            store[key_of(record)] = record
+        return len(rows)
+
+
+def refresh_tasks(workspace_id: str) -> int:
+    from app.core.store import db
+
+    def to_record(row):
+        return {
+            "task_id": row.task_id,
+            "workspace_id": row.workspace_id,
+            "title": row.title,
+            "assignee": row.assignee,
+            "status": row.status,
+            "progress": row.progress,
+            "checklist": list(row.checklist or []),
+            "due_date": getattr(row, "due_date", None),
+            "created_at": row.created_at,
+        }
+
+    return _refresh(db.tasks, workspace_id, Task, to_record, lambda record: record["task_id"])
+
+
+def refresh_contexts(workspace_id: str) -> int:
+    from app.core.store import db
+
+    def to_record(row):
+        return {
+            "context_id": row.context_id,
+            "workspace_id": row.workspace_id,
+            "type": row.type,
+            "title": row.title,
+            "url": row.url,
+            "summary": row.summary,
+            "created_by": row.created_by,
+            "created_at": row.created_at,
+            "metadata": dict(row.metadata_json or {}),
+            "visibility": getattr(row, "visibility", "workspace"),
+        }
+
+    return _refresh(db.contexts, workspace_id, Context, to_record, lambda record: record["context_id"])
+
+
+def refresh_comments(workspace_id: str) -> int:
+    from app.core.store import db
+    from app.db.models import Comment
+
+    def to_record(row):
+        return {
+            "comment_id": row.comment_id,
+            "workspace_id": row.workspace_id,
+            "task_id": row.task_id,
+            "author_id": row.author_id,
+            "body": row.body,
+            "created_at": row.created_at,
+        }
+
+    return _refresh(db.comments, workspace_id, Comment, to_record, lambda record: record["comment_id"])
+

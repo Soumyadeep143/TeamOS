@@ -52,6 +52,9 @@ def create_comment(workspace_id: str, task_id: str, author_id: str, body: str) -
 
 
 def list_comments(workspace_id: str, task_id: str) -> List[Dict[str, Any]]:
+    from app.services.task_service import _refresh_from_database
+
+    _refresh_from_database(workspace_id, "comments")
     task = db.tasks.get(task_id)
     if task is None or task["workspace_id"] != workspace_id:
         raise CommentError("Task not found in this workspace.", status_code=404)

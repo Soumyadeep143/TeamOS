@@ -24,13 +24,13 @@ plus a second interpreter loading the same database, which is what a restart is.
 
 Still to do before P0-1 can be called VERIFIED:
 
-- Reads still come from the in-memory copy loaded at startup, so the API assumes one
-  instance. Multi-instance consistency needs reads to go to the database or a pub/sub
-  layer; that is P1 and is not claimed. Started 14 December: `tests/test_multi_instance_reads.py`
-  models instance B as the snapshot it actually holds, and fails (marked xfail strict) until
-  reads go to the database. The next step is the migration itself: route list and detail reads
-  through the persistence layer when a database is configured, keep the in-memory path as the
-  database-less default, and remove the strict marker when the test passes.
+- ~~Reads still come from the in-memory copy loaded at startup, so the API assumes one
+  instance.~~ Done 14 December: reads refresh their workspace's rows from the database before
+  serving, one query per read and no full reload (`persistence.refresh_tasks`,
+  `refresh_contexts`, `refresh_comments`, called from the task, feed, search and comment read
+  paths). The in-memory path remains the default when no database is configured. The test that
+  documented the defect was written as a strict xfail, then started passing and failed on its own
+  marker, which is how it was retired: `tests/test_multi_instance_reads.py`.
 - ~~A first sign-in with no membership must provision a workspace.~~ Done: `app/core/auth.py`
   provisions one, on by default in supabase mode and off in local mode, with
   `TEAMOS_AUTO_PROVISION` to override either way. Tested in `tests/test_provisioning.py`.

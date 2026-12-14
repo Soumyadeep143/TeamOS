@@ -70,6 +70,9 @@ class ContextService:
         return item.get("created_by") == viewer_id or role in ("admin", "owner")
 
     def list_feed(self, workspace_id: str, viewer_id: str = "", role: str = "member") -> List[Dict[str, Any]]:
+        from app.services.task_service import _refresh_from_database
+
+        _refresh_from_database(workspace_id, "contexts")
         items = [
             c
             for c in db.contexts.values()
@@ -90,6 +93,9 @@ class ContextService:
     def search_context(
         self, query: str, workspace_id: str, viewer_id: str = "", role: str = "member"
     ) -> List[Dict[str, Any]]:
+        from app.services.task_service import _refresh_from_database
+
+        _refresh_from_database(workspace_id, "contexts")
         needle = (query or "").lower().strip()
         if not needle:
             return []

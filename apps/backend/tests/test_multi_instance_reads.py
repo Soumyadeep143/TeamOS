@@ -6,9 +6,9 @@ Postgres together. With two, instance A's write lands in Postgres and in A's mem
 instance B keeps serving its start-up snapshot until it restarts.
 
 This module models instance B as a store snapshot taken before A's write, which is exactly
-what B's memory is. The test asserts the visible behaviour a second instance should have,
-and is marked xfail(strict=True) until reads come from the database: it fails today, and
-the day it starts passing the strict marker fails instead, which is the signal to remove it.
+what B's memory is. It was written as a failing test with a strict xfail marker; reads now
+refresh from the database before serving, the test passes, and the marker is gone. If the
+refresh is ever removed, this fails again rather than passing quietly.
 """
 import copy
 
@@ -54,7 +54,6 @@ def _restore(store, snapshot):
         setattr(store, name, value)
 
 
-@pytest.mark.xfail(strict=True, reason="reads come from the in-memory snapshot, so a second instance is stale")
 def test_a_second_instance_sees_a_task_written_by_the_first(two_instances):
     client, store = two_instances
     headers = _headers()

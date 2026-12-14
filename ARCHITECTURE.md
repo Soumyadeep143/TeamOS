@@ -107,3 +107,18 @@ ROADMAP.md rather than implied.
 A signed-in account with no membership is given a workspace of its own on first request
 (`app/core/auth.py`), through the same workspace service an explicit create uses. It is on
 by default in supabase mode, off in local mode, and settable with `TEAMOS_AUTO_PROVISION`.
+
+## Reads with more than one instance, 14 December 2026
+
+The in-memory store is still the API's working set, and every mutation writes through to Postgres.
+What changed is the read side: before serving a workspace-scoped read, the service refreshes that
+workspace's rows for that one collection from the database (`refresh_tasks`, `refresh_contexts`,
+`refresh_comments` in `app/db/persistence.py`). One query per read, scoped to the workspace, not a
+full reload.
+
+Without a database the refresh is a no-op, so the database-less default behaves exactly as before,
+which is what keeps the test suite and a clone with no configuration honest.
+
+The cost is honest too: a read now costs one extra query. At this size that is the right trade
+against a second instance serving a stale snapshot. The next step, if reads ever dominate, is a
+pub/sub invalidation or per-query reads instead of a refresh; that is not claimed today.
