@@ -267,3 +267,37 @@ Two honest notes:
 - The only env file tracked in the repository is `.env.example`, and every credential line in it is
   a placeholder (`your_gemini_api_key_here` and similar). No `.env.local` or `.vercel` directory
   exists at the root, so no `VERCEL_OIDC_TOKEN` was left behind by a link.
+
+## How the live claim is verified
+
+A local build compared to a served file is not evidence. The same source built twice can produce
+different bytes, because dependency resolution drifts and because anything inlined at build time
+differs between a laptop and the deployment. A match is worth noting as corroboration; a mismatch
+proves nothing either. So the live claim rests on a content marker, which is reproducible by anyone
+without a build:
+
+    # the sentence the newest landing commit removed
+    curl -s https://teamos-landing.vercel.app/assets/index-DdoM2E7F.js | grep -c \
+      "Anthropic context engineering notes: compaction, sub-agent boundaries"
+    # 0
+
+    # the sentence that commit added
+    curl -s https://teamos-landing.vercel.app/assets/index-DdoM2E7F.js | grep -c \
+      "Design review moves to 4pm Thursday"
+    # 1
+
+That marker comes from commit 4139702, the newest commit touching landing source. The live bundle
+contains the post-fix text and none of the text it replaced, so the code served at the production
+domain is at or after that commit.
+
+Two stronger checks were attempted and are not available on this project:
+
+- **Served against served.** The immutable deployment URL for the production deployment
+  (`teamos-landing-cio761fs2-...vercel.app`) is behind Vercel SSO: an unauthenticated request gets a
+  302 to `vercel.com/sso-api`, so its bytes cannot be compared to the alias's without a signed-in
+  browser.
+- **The deployment's stored files.** `GET /v6/deployments/{id}/files` answers `File tree not found`
+  for this deployment, so the artifact cannot be pulled back through the API either.
+
+The marker's own limit: it cannot see a string the code builds at run time, since the pieces are not
+adjacent in the bundle. That is why the marker is a literal sentence rather than an assembled one.
