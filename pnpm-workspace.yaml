@@ -11,3 +11,13 @@ allowBuilds:
   msgpackr-extract: true
   sharp: true
 
+# pnpm 12 reads this here; the `allowBuilds` block above is what pnpm 10 used. esbuild's postinstall
+# fetches its platform binary, and without permission pnpm stops with ERR_PNPM_IGNORED_BUILDS instead
+# of building with a broken esbuild.
+onlyBuiltDependencies:
+  - esbuild
+  - '@swc/core'
+  - '@parcel/watcher'
+  - lmdb
+  - msgpackr-extract
+  - sharp

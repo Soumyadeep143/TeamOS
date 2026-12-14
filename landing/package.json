@@ -2,6 +2,7 @@
   "name": "teamos-landing",
   "private": true,
   "version": "1.0.0",
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "description": "Marketing site and product demonstration for the TeamOS browser extension.",
   "scripts": {
