@@ -14,7 +14,12 @@ dependencies = [
     "alembic>=1.12.0",
     "psycopg[binary]>=3.1.0",
     "redis>=5.3.0",
-    "python-dotenv>=1.0.0"
+    "python-dotenv>=1.0.0",
+    # Imported by app/core/security.py and app/services/attachment_crypto.py. Both were installed in
+    # the development environment by accident, so a clean install was the first thing that noticed
+    # they were never declared: the deployed service died on `No module named 'jwt'`.
+    "pyjwt[crypto]>=2.8.0",
+    "cryptography>=42.0.0",
 ]
 
 [project.optional-dependencies]
