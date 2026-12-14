@@ -107,6 +107,8 @@ signed-off panel row, and a layout fix found by screenshot at 430 and 360.
 Comments and activity history are done as of 14 December: the endpoints, the panel UI, the RLS
 policies for the new table, and a screenshot-verified panel at 430 and 360.
 
+Notifications and duplicate explanations are done as of 14 December: the Home tab lists them, and a
+duplicate says what it matched, how similar, and that it is a similarity check rather than a verdict.
+
 Still open in P1, in the order I would take them: saved collections, workspace settings,
-per-resource permissions on shared items, better duplicate detection explanations, and extension
-onboarding.
+per-resource permissions on shared items, and extension onboarding.

@@ -134,3 +134,19 @@ carries roles and permission-shaped detail.
 Both were verified in the real extension: the comment was typed into the panel, posted through the
 UI, and the backend logged `POST /task/task-1/comments`; the panel then showed "1 comment", the
 author and the text. Screenshots at 430 and 360.
+
+## Notifications and duplicate explanations, 14 December 2026
+
+The Home tab now lists notifications, unread first, with a Mark read action. Before this the
+backend created them and nothing in the product ever showed one: a duplicate flag, an AI summary
+notice and a task assignment all landed in the database and in nobody's field of view.
+
+A duplicate is explained rather than announced. The card says which item it matched, how similar
+it is and who shared that item, then states the limit in the same breath: a similarity check at
+the 80% threshold, not a verdict, and two different pages can match on a shared template. The
+score is read whether the API sends a fraction or a percentage, and if no score is present the
+card does not invent one.
+
+Verified in the real extension by sharing the same page twice through the API and reloading the
+panel: the second share produced "Possible duplicate: This looks 100% similar to TeamOS pricing
+page, shared by user-1" with the caveat underneath. Screenshot at 430.

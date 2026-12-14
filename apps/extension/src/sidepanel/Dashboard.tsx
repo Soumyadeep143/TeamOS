@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getContextFeed, getProgress, getWorkspace, listMembers } from "@teamos/sdk";
-import type { ProgressSummary, SharedContext, Workspace } from "@teamos/types";
+import { getContextFeed, getProgress, getWorkspace, listMembers, listNotifications, markNotificationRead } from "@teamos/sdk";
+import type { Notification, ProgressSummary, SharedContext, Workspace } from "@teamos/types";
+import { duplicateExplanation, notificationTitle } from "../duplicates";
 import { DEMO_WORKSPACE_ID, useWorkspaceSocket } from "../hooks/useWorkspaceSocket";
 
 const REFRESH_EVENTS = new Set([
   "PROGRESS_UPDATED", "TASK_CREATED", "TASK_UPDATED", "TASK_COMPLETED",
   "USER_ACTIVE", "USER_IDLE", "USER_BUSY", "USER_LEFT",
-  "PAGE_SHARED", "DOCUMENT_SHARED", "HIGHLIGHT_SHARED", "NEW_CONTEXT",
+  "PAGE_SHARED", "DOCUMENT_SHARED", "HIGHLIGHT_SHARED", "NEW_CONTEXT", "DUPLICATE_FOUND",
 ]);
 
 export function Dashboard() {
@@ -14,6 +15,7 @@ export function Dashboard() {
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
   const [onlineCount, setOnlineCount] = useState(0);
   const [recentDiscoveries, setRecentDiscoveries] = useState<SharedContext[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchOverview = useCallback(async () => {
@@ -28,6 +30,13 @@ export function Dashboard() {
       setProgress(progressSummary);
       setOnlineCount(members.filter((m) => m.status === "online" || m.status === "busy").length);
       setRecentDiscoveries(feed.slice(0, 3));
+      const found = await listNotifications();
+      // Unread first, newest first within each group: what needs attention is on top.
+      setNotifications(
+        [...found]
+          .sort((a, b) => Number(a.read) - Number(b.read) || String(b.created_at).localeCompare(String(a.created_at)))
+          .slice(0, 5)
+      );
     } catch (error) {
       console.error("Error fetching workspace overview:", error);
     } finally {
@@ -40,6 +49,17 @@ export function Dashboard() {
     const interval = setInterval(fetchOverview, 20000);
     return () => clearInterval(interval);
   }, [fetchOverview]);
+
+  const dismiss = async (notificationId: string) => {
+    try {
+      await markNotificationRead(notificationId);
+      setNotifications((prev) =>
+        prev.map((n) => (n.notification_id === notificationId ? { ...n, read: true } : n))
+      );
+    } catch (error) {
+      console.error("Error marking notification read:", error);
+    }
+  };
 
   useWorkspaceSocket((message) => {
     if (REFRESH_EVENTS.has(message.event)) {
@@ -87,6 +107,65 @@ export function Dashboard() {
               {item.title}
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* Notifications: unread first. A duplicate is explained rather than announced. */}
+      <div>
+        <div style={{ fontSize: "13px", fontWeight: 600, color: "#f1f5f9", marginBottom: "8px" }}>
+          Notifications
+          {notifications.filter((n) => !n.read).length > 0 ? (
+            <span style={{ marginLeft: "8px", fontSize: "11px", color: "#38bdf8" }}>
+              {notifications.filter((n) => !n.read).length} unread
+            </span>
+          ) : null}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          {notifications.length === 0 && (
+            <div style={{ fontSize: "12px", color: "#64748b" }}>Nothing new.</div>
+          )}
+          {notifications.map((notification) => {
+            const explanation = duplicateExplanation(notification);
+            return (
+              <div
+                key={notification.notification_id}
+                style={{
+                  backgroundColor: "#1e293b",
+                  border: notification.read ? "1px solid #334155" : "1px solid #38bdf8",
+                  borderRadius: "6px",
+                  padding: "8px 10px"
+                }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "baseline" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 600, color: "#f1f5f9" }}>
+                    {notificationTitle(notification)}
+                  </span>
+                  {!notification.read ? (
+                    <button
+                      type="button"
+                      onClick={() => dismiss(notification.notification_id)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#38bdf8",
+                        fontSize: "11px",
+                        cursor: "pointer",
+                        padding: 0
+                      }}>
+                      Mark read
+                    </button>
+                  ) : null}
+                </div>
+                <div style={{ fontSize: "12px", color: "#e2e8f0", lineHeight: 1.45, marginTop: "2px" }}>
+                  {explanation ? explanation.summary : notification.message}
+                </div>
+                {explanation ? (
+                  <div style={{ fontSize: "11px", color: "#94a3b8", lineHeight: 1.4, marginTop: "4px" }}>
+                    {explanation.caveat}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

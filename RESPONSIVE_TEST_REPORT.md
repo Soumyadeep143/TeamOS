@@ -116,3 +116,9 @@ side by side with the task rows and the red "Was due" pill intact.
 The expanded task view with a posted comment was captured from the real extension at 430x880 and
 360x800 and inspected as an image. At both widths the author line, the comment body, the input and
 the Post button fit without overflow, and the checklist above them stays legible.
+
+## Side panel, notifications, 14 December 2026
+
+The Home tab with three notifications, including a duplicate explanation, was captured from the
+real extension at 430x880 and inspected as an image: cards stack, the Mark read action sits on the
+right, the caveat wraps to two lines, and nothing overflows. Not captured at 360 for this view.
