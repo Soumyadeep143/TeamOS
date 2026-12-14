@@ -185,3 +185,31 @@ pushed tonight is visible to anyone.
 
 Operational lesson, one line: **the deployment list is not a health check; the commit status on the
 pushed SHA is.**
+
+## Artifact credential scan, 14 December 2026
+
+TeamOS deploys the landing as static files and ships the extension as an unpacked build, so the
+artifact is the thing that reaches a user. `scripts/check_deployment_artifact.py` reads every text
+file in an artifact and fails if anything matches a credential shape: Google API keys, OpenAI and
+GitHub tokens, AWS access keys, Slack tokens, JWTs, private key blocks, a Supabase `service_role`
+string, or a `VERCEL_OIDC_TOKEN`. The match is on the value, not on a variable name, because a key
+inlined by a build step has no variable name left to inspect. Documented placeholders are ignored.
+
+Result against the artifacts built on 14 December:
+
+    landing/dist:                            3 text files scanned, 0 credential-shaped
+    apps/extension/build/chrome-mv3-prod:    6 text files scanned, 0 credential-shaped
+    PASS: 9 files scanned, no credential-shaped value in any artifact
+
+The check has a control, because a scan that has never failed is not evidence: planting a Google-key
+shaped value in a scratch artifact makes it exit non-zero and name the file and line.
+
+Two honest notes:
+
+- `.vercelignore` is kept but is **not** evidence of anything measurable here. The CLI applies it at
+  upload time, not at build time, so it cannot be shown to shrink a bundle locally. This project is
+  static-only on Vercel anyway: no `api/` directory, no `functions` key, and the build output is
+  `index.html` plus hashed assets, fonts and screenshots, so there is no `filePathMap` at all.
+- The only env file tracked in the repository is `.env.example`, and every credential line in it is
+  a placeholder (`your_gemini_api_key_here` and similar). No `.env.local` or `.vercel` directory
+  exists at the root, so no `VERCEL_OIDC_TOKEN` was left behind by a link.
