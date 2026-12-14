@@ -139,7 +139,9 @@ Recorded so no later pass invents a warm-up loop:
   Verified by probing the live URL rather than by reading a deploy status:
 
       probing https://teamos-api-5aqu.onrender.com
-        ok    health answers online (status 200)
+        ok    health answers online (status 200 application/json)
+        ok    health answers JSON rather than an HTML fallback (200 application/json)
+        ok    an unknown path 404s, so no catch-all is answering (404 application/json)
         ok    auth mode is supabase, the only mode production accepts
         ok    the deployed code has the webhook routes
         ok    the deployed code has the destination kind field
@@ -147,6 +149,11 @@ Recorded so no later pass invents a warm-up loop:
         ok    CORS allows the landing origin (access-control-allow-origin: https://teamos-landing.vercel.app)
         ok    CORS does not answer a foreign origin (no header)
       PASS
+
+  A status code alone would not be a health check: where a frontend build exists, a single-page
+  catch-all can answer `/health` with index.html and a 200. This service does not serve the frontend,
+  so the probe now checks the content type and the body as well, and checks that an unknown path still
+  404s rather than being swallowed by a fallback. All three answer correctly here.
 
   The two route checks matter more than the health check: the webhook routes and the destination
   `kind` field exist only in commits from tonight, so a service answering them is serving the newest

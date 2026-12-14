@@ -15,11 +15,21 @@ check() {
 
 echo "probing $BASE"
 
-HEALTH=$(curl -s -m 20 -w '\n%{http_code}' "$BASE/health")
+HEALTH=$(curl -s -m 20 -w '\n%{http_code} %{content_type}' "$BASE/health")
 CODE=$(printf '%s' "$HEALTH" | tail -1)
 BODY=$(printf '%s' "$HEALTH" | head -1)
-[ "$CODE" = "200" ] && printf '%s' "$BODY" | grep -q '"status":"online"'
+[ "${CODE%% *}" = "200" ] && printf '%s' "$BODY" | grep -q '"status":"online"'
 check "health answers online" $? "status $CODE"
+
+# A 200 is not a health answer. Where a frontend build exists, a single-page catch-all can answer
+# /health with index.html and a 200, and a status-code probe calls that healthy. The content type and
+# the body are what tell the difference.
+printf '%s' "$CODE" | grep -qi 'application/json'
+check "health answers JSON rather than an HTML fallback" $? "$CODE"
+
+NOTFOUND=$(curl -s -m 20 -o /dev/null -w '%{http_code} %{content_type}' "$BASE/definitely-not-a-route")
+printf '%s' "$NOTFOUND" | grep -q '^404'
+check "an unknown path 404s, so no catch-all is answering" $? "$NOTFOUND"
 
 printf '%s' "$BODY" | grep -q '"auth_mode":"supabase"'
 check "auth mode is supabase, the only mode production accepts" $? ""
