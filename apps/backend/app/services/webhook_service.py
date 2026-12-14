@@ -115,6 +115,22 @@ def list_endpoints(workspace_id: str) -> List[Dict[str, Any]]:
     return [public_view(e) for e in db.webhook_endpoints.values() if e["workspace_id"] == workspace_id]
 
 
+def rotate_secret(workspace_id: str, endpoint_id: str, actor: str) -> Dict[str, Any]:
+    """Replace the signing secret and return the new one, once.
+
+    A signing secret is a bearer credential in the receiver's hands as well as ours, so after a
+    disclosure the only remedy is a new one. Rotation is a separate action from revocation because
+    the receiver usually keeps working: they swap the secret and carry on.
+    """
+    endpoint = db.webhook_endpoints.get(endpoint_id)
+    if endpoint is None or endpoint["workspace_id"] != workspace_id:
+        raise WebhookError("Webhook not found.", status_code=404)
+    endpoint["secret"] = f"whsec_{uuid.uuid4().hex}"
+    _save_endpoint(endpoint)
+    audit_log.record("webhook.secret_rotated", workspace_id=workspace_id, actor=actor, target=endpoint_id)
+    return {**public_view(endpoint), "secret": endpoint["secret"]}
+
+
 def set_active(workspace_id: str, endpoint_id: str, active: bool, actor: str) -> Dict[str, Any]:
     endpoint = db.webhook_endpoints.get(endpoint_id)
     if endpoint is None or endpoint["workspace_id"] != workspace_id:

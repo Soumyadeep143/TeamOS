@@ -188,3 +188,29 @@ def test_a_plain_member_cannot_manage_webhooks(client):
         f"/workspace/{DEMO}/webhooks", headers=ws_headers("user-2"), json={"url": "https://example.com/h", "events": ["context.shared"]}
     ).status_code == 403
     assert client.get(f"/workspace/{DEMO}/webhooks", headers=ws_headers("user-2")).status_code == 403
+
+
+def test_a_secret_can_be_rotated_and_the_old_one_stops_verifying(client):
+    created = _endpoint(client)
+    rotated = client.post(f"/workspace/{DEMO}/webhooks/{created['endpoint_id']}/rotate", headers=ws_headers("user-1"))
+    assert rotated.status_code == 200, rotated.text
+    assert rotated.json()["secret"] != created["secret"]
+
+    stored = db.webhook_endpoints[created["endpoint_id"]]["secret"]
+    assert stored == rotated.json()["secret"]
+
+    # The old secret no longer matches what a delivery is signed with.
+    monkeypatch = pytest.MonkeyPatch()
+    captured = {}
+    def capture(url, body, headers):
+        captured["headers"] = headers
+        return 200
+
+    monkeypatch.setattr(webhook_service, "_post", capture)
+    client.post("/context/share", headers=ws_headers("user-1"), json={"type": "page", "title": "Rotated"})
+    delivery = _delivery_for()
+    webhook_service.deliver(delivery["delivery_id"], sleep=lambda _s: None)
+
+    old_signature = "sha256=" + hmac.new(created["secret"].encode(), delivery["payload"].encode(), hashlib.sha256).hexdigest()
+    assert captured["headers"]["X-TeamOS-Signature"] != old_signature
+    monkeypatch.undo()

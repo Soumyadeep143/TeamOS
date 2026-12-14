@@ -58,6 +58,16 @@ def set_webhook_state(
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
 
 
+@router.post("/{workspace_id}/webhooks/{endpoint_id}/rotate")
+def rotate_webhook_secret(workspace_id: str, endpoint_id: str, principal: Principal = Depends(get_principal)):
+    """Replaces the signing secret and returns it once. The old one stops verifying immediately."""
+    _require_admin(workspace_id, principal)
+    try:
+        return webhook_service.rotate_secret(workspace_id, endpoint_id, principal.user_id)
+    except webhook_service.WebhookError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+
+
 @router.delete("/{workspace_id}/webhooks/{endpoint_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_webhook(workspace_id: str, endpoint_id: str, principal: Principal = Depends(get_principal)):
     _require_admin(workspace_id, principal)

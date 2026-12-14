@@ -144,6 +144,7 @@ That makes 38 REST routes.
 | GET | `/workspace/{workspace_id}/webhooks` | owner or admin | Endpoints without their secrets |
 | PATCH | `/workspace/{workspace_id}/webhooks/{endpoint_id}` | owner or admin | Body `{"active": bool}`, which is also how an auto-disabled endpoint is turned back on |
 | DELETE | `/workspace/{workspace_id}/webhooks/{endpoint_id}` | owner or admin | Removes the endpoint and its deliveries |
+| POST | `/workspace/{workspace_id}/webhooks/{endpoint_id}/rotate` | owner or admin | Replaces the signing secret, returns it once, and the old one stops verifying immediately. Audited |
 | GET | `/workspace/{workspace_id}/webhooks/deliveries` | owner or admin | Newest first, optional `endpoint_id`, up to 200 |
 
 Events: `context.shared`, `context.deleted`, `comment.created`, `task.created`, `task.completed`,
@@ -151,4 +152,4 @@ Events: `context.shared`, `context.deleted`, `comment.created`, `task.created`, 
 `X-TeamOS-Delivery` and `X-TeamOS-Signature: sha256=<hmac>`. Retries: 0s, 1m, 5m, 30m, 2h, 6h, then
 failed; a 4xx other than 429 fails immediately; ten consecutive failures disable the endpoint.
 
-That makes 43 REST routes.
+That makes 44 REST routes.

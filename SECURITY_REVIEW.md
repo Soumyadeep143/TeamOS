@@ -302,5 +302,11 @@ The failure policy, which is the part that goes wrong elsewhere:
   `webhook.auto_disabled`, and stays disabled until an admin turns it back on.
 
 Silence is the failure mode this is built against: a webhook that stopped arriving is otherwise
-indistinguishable from one that was never configured. Every attempt is recorded with its status,
+indistinguishable from one that was never configured.
+
+A signing secret is a bearer credential in the receiver's hands as well as ours, so after a
+disclosure the only remedy is a new one. `POST /workspace/{id}/webhooks/{endpoint_id}/rotate`
+replaces it and returns the new secret once; the old secret stops verifying immediately. Rotation is
+separate from revocation because the receiver usually keeps working: they swap the secret and carry
+on. Every attempt is recorded with its status,
 attempt count and last error, and the delivery log is readable by an admin.
