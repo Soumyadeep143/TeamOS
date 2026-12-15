@@ -15,7 +15,22 @@ from sqlalchemy.orm import Session, sessionmaker
 
 
 def database_url() -> str:
-    return os.getenv("TEAMOS_DATABASE_URL", "").strip()
+    """The URL, with the driver named.
+
+    A URL copied from a hosting dashboard is a bare `postgresql://`, and SQLAlchemy
+    reads that as psycopg2, which this project does not install: the deployed service
+    died on `No module named 'psycopg2'` the first time a real database was wired.
+    The dependency is `psycopg` (v3), so an unqualified Postgres URL gets that driver.
+    """
+    return _with_driver(os.getenv("TEAMOS_DATABASE_URL", "").strip())
+
+
+def _with_driver(url: str) -> str:
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
 
 
 def _is_postgres(url: str) -> bool:
