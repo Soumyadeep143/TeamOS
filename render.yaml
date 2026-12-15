@@ -30,6 +30,12 @@ services:
         value: https://teamos-landing.vercel.app
       - key: TEAMOS_STORAGE_DIR
         value: /tmp/teamos-attachments
+      # Postgres lives in Supabase. The connection string is a credential, so it is
+      # set in the dashboard and never in this file; sync:false keeps the value that
+      # is already there when the blueprint is applied. Without it the API keeps its
+      # in-memory store and a restart wipes the workspace.
+      - key: TEAMOS_DATABASE_URL
+        sync: false
       - key: TEAMOS_JWT_SECRET
         generateValue: true
       - key: TEAMOS_STORAGE_KEY
